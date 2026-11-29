@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: Johan Lager
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+
+export struct ComponentNeedFields {
+    component-name: string,
+    notes: string,
+}
+
+export struct GameModFields {
+    id: string,
+    name: string,
+    maintainer: string,
+    status: string,
+    required-graphics-api: string,
+    notes: string,
+    snapshot-64: string,
+    snapshot-32: string,
+    nexus-mods: string,
+    game-banana: string,
+    discord: string,
+    discussion: string,
+    depends: [ComponentNeedFields],
+    recommends: [ComponentNeedFields],
+}
+
+component FormField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+
+    Text {
+        text: root.label;
+    }
+
+    LineEdit {
+        read-only: true;
+        text: root.value;
+    }
+}
+
+component ComponentNeedRows inherits VerticalLayout {
+    in property <string> label;
+    in property <[ComponentNeedFields]> needs;
+
+    Text {
+        text: root.label;
+    }
+
+    for need in root.needs: HorizontalLayout {
+        LineEdit {
+            read-only: true;
+            text: need.component-name;
+        }
+
+        LineEdit {
+            read-only: true;
+            text: need.notes;
+        }
+    }
+}
+
+export component GameModFormPanel inherits ScrollView {
+    in property <GameModFields> game-mod;
+
+    VerticalLayout {
+        FormField {
+            label: "Id";
+            value: root.game-mod.id;
+        }
+
+        FormField {
+            label: "Name";
+            value: root.game-mod.name;
+        }
+
+        FormField {
+            label: "Maintainer";
+            value: root.game-mod.maintainer;
+        }
+
+        FormField {
+            label: "Status";
+            value: root.game-mod.status;
+        }
+
+        FormField {
+            label: "Required graphics API";
+            value: root.game-mod.required-graphics-api;
+        }
+
+        Text {
+            text: "Notes";
+        }
+
+        TextEdit {
+            read-only: true;
+            text: root.game-mod.notes;
+            min-height: 80px;
+        }
+
+        FormField {
+            label: "64-bit snapshot";
+            value: root.game-mod.snapshot-64;
+        }
+
+        FormField {
+            label: "32-bit snapshot";
+            value: root.game-mod.snapshot-32;
+        }
+
+        FormField {
+            label: "Nexus Mods";
+            value: root.game-mod.nexus-mods;
+        }
+
+        FormField {
+            label: "GameBanana";
+            value: root.game-mod.game-banana;
+        }
+
+        FormField {
+            label: "Discord";
+            value: root.game-mod.discord;
+        }
+
+        FormField {
+            label: "GitHub discussion";
+            value: root.game-mod.discussion;
+        }
+
+        ComponentNeedRows {
+            label: "Depends";
+            needs: root.game-mod.depends;
+        }
+
+        ComponentNeedRows {
+            label: "Recommends";
+            needs: root.game-mod.recommends;
+        }
+    }
+}

@@ -22,24 +22,24 @@ mod open_game_mods {
             game_mod("control", "Control"),
             game_mod("control-ultimate-edition", "Control"),
         ];
-        let editor = GameModsEditor::open(&FakeGameModsFile::containing(entries.clone())).unwrap();
+        let opened = GameModsSession::new().open(&FakeGameModsFile::containing(entries.clone()));
         let (sink, delivered) = channel_sink();
         let worker = Worker::start(FakeGameModsFile::containing(entries), sink).unwrap();
 
         worker.requests.open_game_mods().unwrap();
 
+        assert!(opened.is_ok(), "{opened:?}");
         assert_eq!(
             delivered.recv_timeout(LONG_ENOUGH),
-            Ok(WorkResult::OpenGameMods(Ok(OpenedGameMods {
-                summaries: editor.summaries(),
-                notices: editor.notices(),
-            })))
+            Ok(WorkResult::OpenGameMods(opened))
         );
     }
 
     #[test]
     fn missing_file_delivers_the_failure_of_the_editor() {
-        let failure = GameModsEditor::open(&FakeGameModsFile::missing()).unwrap_err();
+        let failure = GameModsSession::new()
+            .open(&FakeGameModsFile::missing())
+            .unwrap_err();
         let (sink, delivered) = channel_sink();
         let worker = Worker::start(FakeGameModsFile::missing(), sink).unwrap();
 
@@ -66,6 +66,38 @@ mod open_game_mods {
         assert_eq!(nothing_delivered, Err(RecvTimeoutError::Disconnected));
         assert!(panicked.is_err(), "{panicked:?}");
         assert!(refused.is_err(), "{refused:?}");
+    }
+}
+
+mod select_game_mod {
+    use super::*;
+
+    #[test]
+    fn delivers_what_the_session_selected() {
+        let entries = vec![
+            game_mod("alan-wake", "Alan Wake"),
+            game_mod("control", "Control"),
+        ];
+        let mut session = GameModsSession::new();
+        let (sink, delivered) = channel_sink();
+        let worker = Worker::start(FakeGameModsFile::containing(entries.clone()), sink).unwrap();
+
+        session
+            .open(&FakeGameModsFile::containing(entries))
+            .unwrap();
+
+        worker.requests.open_game_mods().unwrap();
+        worker.requests.select_game_mod(1).unwrap();
+
+        let opened = delivered.recv_timeout(LONG_ENOUGH);
+        let selected = session.select_game_mod(1).map(Box::new);
+
+        assert!(opened.is_ok(), "{opened:?}");
+        assert!(selected.is_ok(), "{selected:?}");
+        assert_eq!(
+            delivered.recv_timeout(LONG_ENOUGH),
+            Ok(WorkResult::SelectGameMod(selected))
+        );
     }
 }
 

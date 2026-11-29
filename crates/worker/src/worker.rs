@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::work::WorkRequest;
-use crate::{OpenedGameMods, ResultSink, WorkResult};
+use crate::{ResultSink, WorkResult};
 use application::Failure;
-use application::renodx::game_mods::{GameModsEditor, LoadGameMods};
+use application::renodx::game_mods::{GameModsSession, LoadGameMods};
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread::JoinHandle;
@@ -58,6 +58,11 @@ impl WorkRequests {
     pub fn open_game_mods(&self) -> Result<(), Failure> {
         self.send(WorkRequest::OpenGameMods)
     }
+
+    pub fn select_game_mod(&self, entry_index: usize) -> Result<(), Failure> {
+        self.send(WorkRequest::SelectGameMod { entry_index })
+    }
+
     fn send(&self, request: WorkRequest) -> Result<(), Failure> {
         match self.requests.send(request) {
             Ok(()) => Ok(()),
@@ -81,23 +86,18 @@ fn serve_requests<F: LoadGameMods, S: ResultSink>(
     sink: &S,
     pending_requests: &Receiver<WorkRequest>,
 ) {
+    let mut game_mods = GameModsSession::new();
+
     for request in pending_requests {
-        match request {
-            WorkRequest::OpenGameMods => {
-                sink.deliver(WorkResult::OpenGameMods(opened_game_mods(game_mods_file)));
+        let result = match request {
+            WorkRequest::OpenGameMods => WorkResult::OpenGameMods(game_mods.open(game_mods_file)),
+            WorkRequest::SelectGameMod { entry_index } => {
+                WorkResult::SelectGameMod(game_mods.select_game_mod(entry_index).map(Box::new))
             }
             WorkRequest::Stop => return,
-        }
+        };
+        sink.deliver(result);
     }
-}
-
-fn opened_game_mods<F: LoadGameMods>(game_mods_file: &F) -> Result<OpenedGameMods, Failure> {
-    let editor = GameModsEditor::open(game_mods_file)?;
-
-    Ok(OpenedGameMods {
-        summaries: editor.summaries(),
-        notices: editor.notices(),
-    })
 }
 
 fn worker_stopped_failure() -> Failure {

@@ -5,6 +5,7 @@
 mod tests;
 
 use super::{GameModSummary, LoadGameMods, LoadedGameMods, StoreGameMods, messages};
+use crate::renodx::game_mods::draft::GameModDraft;
 use crate::{Failure, FileStamp};
 use domain::id::ModId;
 use domain::renodx::{GameMod, GameMods, GameModsProblem};
@@ -12,6 +13,7 @@ use domain::text::GameName;
 use std::collections::BTreeMap;
 use std::error::Error;
 
+/// A game mods file held in memory after a successful open.
 #[derive(Debug)]
 pub struct GameModsEditor {
     game_mods: GameMods,
@@ -68,10 +70,17 @@ impl GameModsEditor {
     pub fn summaries(&self) -> Vec<GameModSummary> {
         let mut summaries = Vec::with_capacity(self.game_mods.len());
 
-        for game_mod in &self.game_mods {
-            summaries.push(GameModSummary::from_game_mod(game_mod));
+        for (entry_index, game_mod) in self.game_mods.iter().enumerate() {
+            summaries.push(GameModSummary::from_game_mod(entry_index, game_mod));
         }
         summaries
+    }
+
+    pub(super) fn draft(&self, entry_index: usize) -> Option<GameModDraft> {
+        self.game_mods
+            .iter()
+            .nth(entry_index)
+            .map(GameModDraft::from_game_mod)
     }
 
     pub fn notices(&self) -> Vec<String> {
