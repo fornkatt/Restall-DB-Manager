@@ -4,5 +4,5 @@
 mod work;
 mod worker;
 
-pub use work::{OpenedGameMods, ResultSink, WorkResult};
+pub use work::{ResultSink, WorkResult};
 pub use worker::{WorkRequests, Worker, WorkerThread};

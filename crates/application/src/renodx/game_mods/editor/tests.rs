@@ -106,9 +106,11 @@ mod summaries {
             editor.summaries(),
             vec![
                 GameModSummary {
+                    entry_index: 0,
                     name: "Alan Wake".to_string(),
                 },
                 GameModSummary {
+                    entry_index: 1,
                     name: "Control".to_string(),
                 }
             ]

@@ -1,18 +1,25 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { VerticalBox, ListView, Button } from "std-widgets.slint";
+import { VerticalBox, ListView, Button, Palette } from "std-widgets.slint";
+import { GameModFields, GameModFormPanel } from "game_mod_form_panel.slint";
 
 export struct GameModRow {
+    entry-index: int,
     name: string,
 }
 
 export component MainWindow inherits Window {
     in property <[GameModRow]> game-mods;
+    in property <bool> game-mod-selected;
+    in property <int> selected-game-mod-entry-index;
+    in property <GameModFields> selected-game-mod;
     in property <[string]> notices;
     in property <string> failure-summary;
     in property <[string]> failure-details;
     callback reload-requested();
+    callback game-mod-selection-requested(entry-index: int);
+    callback failure-dismissed();
     title: "Restall DB Manager";
     preferred-width: 800px;
     preferred-height: 600px;
@@ -31,19 +38,46 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             ListView {
                 width: 240px;
-                for game-mod in root.game-mods: Text {
-                    text: game-mod.name;
-                    overflow: elide;
+
+                for game-mod in root.game-mods: row := Rectangle {
+                    property <bool> selected: root.game-mod-selected && game-mod.entry-index == root.selected-game-mod-entry-index;
+                    background: row.selected ? Palette.selection-background : transparent;
+
+                    HorizontalLayout {
+                        Text {
+                            text: game-mod.name;
+                            overflow: elide;
+                            color: row.selected ? Palette.selection-foreground : Palette.foreground;
+                        }
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            root.game-mod-selection-requested(game-mod.entry-index);
+                        }
+                    }
                 }
             }
-
-            Rectangle { }
+            if root.game-mod-selected: GameModFormPanel {
+                game-mod: root.selected-game-mod;
+            }
+            if !root.game-mod-selected: Rectangle { }
         }
 
-        if root.failure-summary != "": Text {
-            text: root.failure-summary;
-            font-weight: 700;
-            wrap: word-wrap;
+        if root.failure-summary != "": HorizontalLayout {
+            Text {
+                text: root.failure-summary;
+                font-weight: 700;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+
+            Button {
+                text: "Dismiss";
+                clicked => {
+                    root.failure-dismissed();
+                }
+            }
         }
         if root.failure-details.length > 0: ListView {
             height: 120px;

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::editor::{DuplicateEntry, DuplicateId};
+use super::labels::{component_label, graphics_api_label};
 use super::{EntryFieldProblem, EntryProblem, LoadGameModsError, StoreGameModsError};
 use crate::Failure;
 use domain::component::{Component, ComponentNeedsProblem};
-use domain::graphics_api::GraphicsApi;
 use domain::id::{ModId, ModIdProblem};
 use domain::link::LinkProblem;
 use domain::renodx::{
@@ -118,6 +118,13 @@ pub(super) fn store_failure(error: &StoreGameModsError) -> Failure {
             ],
         ),
     }
+}
+
+pub(super) fn game_mod_not_in_list_failure() -> Failure {
+    failure(
+        "That game mod is no longer in the list.",
+        vec!["Select a game mod from the list again.".to_string()],
+    )
 }
 
 pub(super) fn duplicate_name_notice(duplicate: &DuplicateName) -> String {
@@ -234,12 +241,12 @@ fn field_problem_text(problem: EntryFieldProblem) -> String {
         }
         EntryFieldProblem::DependsNotes { component, problem } => format!(
             "the depends notes text for {} {}",
-            component_name(component),
+            component_phrase(component),
             text_problem_phrase(problem)
         ),
         EntryFieldProblem::RecommendsNotes { component, problem } => format!(
             "the recommends notes text for {} {}",
-            component_name(component),
+            component_phrase(component),
             text_problem_phrase(problem)
         ),
         EntryFieldProblem::Entry(problem) => game_mod_problem_text(problem),
@@ -288,7 +295,7 @@ fn game_mod_problem_text(problem: GameModProblem) -> String {
         }
         GameModProblem::ComponentInBothLists(component) => format!(
             "{} is in both depends and recommends",
-            component_name(component)
+            component_phrase(component)
         ),
         GameModProblem::ComponentNeedsOtherGraphicsApi {
             component,
@@ -296,9 +303,9 @@ fn game_mod_problem_text(problem: GameModProblem) -> String {
             required_graphics_api,
         } => format!(
             "{} needs {}, but the required graphics API is set to {}",
-            component_name(component),
-            graphics_api_name(component_graphics_api),
-            graphics_api_name(required_graphics_api)
+            component_phrase(component),
+            graphics_api_label(component_graphics_api),
+            graphics_api_label(required_graphics_api)
         ),
     }
 }
@@ -306,26 +313,15 @@ fn game_mod_problem_text(problem: GameModProblem) -> String {
 fn component_needs_problem_phrase(problem: ComponentNeedsProblem) -> String {
     match problem {
         ComponentNeedsProblem::DuplicateComponent(component) => {
-            format!("lists {} twice", component_name(component))
+            format!("lists {} twice", component_phrase(component))
         }
     }
 }
 
-fn component_name(component: Component) -> &'static str {
+fn component_phrase(component: Component) -> String {
     match component {
-        Component::ReFramework => "REFramework",
-        Component::DxvkSource1ReShadeProxy => "the Source 1 DXVK proxy",
-    }
-}
-
-fn graphics_api_name(graphics_api: GraphicsApi) -> &'static str {
-    match graphics_api {
-        GraphicsApi::D3d9 => "DirectX 9",
-        GraphicsApi::D3d10 => "DirectX 10",
-        GraphicsApi::D3d11 => "DirectX 11",
-        GraphicsApi::D3d12 => "DirectX 12",
-        GraphicsApi::OpenGl => "OpenGL",
-        GraphicsApi::Vulkan => "Vulkan",
+        Component::ReFramework => component_label(component).to_string(),
+        Component::DxvkSource1ReShadeProxy => format!("the {}", component_label(component)),
     }
 }
 
