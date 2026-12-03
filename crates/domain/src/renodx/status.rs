@@ -6,3 +6,7 @@ pub enum ModStatus {
     Working,
     WorkInProgress,
 }
+
+impl ModStatus {
+    pub const ALL: [ModStatus; 2] = [ModStatus::Working, ModStatus::WorkInProgress];
+}

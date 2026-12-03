@@ -29,3 +29,21 @@ pub(super) fn graphics_api_label(graphics_api: GraphicsApi) -> &'static str {
         GraphicsApi::Vulkan => "Vulkan",
     }
 }
+
+pub(super) fn component_from_label(label: &str) -> Option<Component> {
+    Component::ALL
+        .into_iter()
+        .find(|component| component_label(*component) == label)
+}
+
+pub(super) fn mod_status_from_label(label: &str) -> Option<ModStatus> {
+    ModStatus::ALL
+        .into_iter()
+        .find(|status| mod_status_label(*status) == label)
+}
+
+pub(super) fn graphics_api_from_label(label: &str) -> Option<GraphicsApi> {
+    GraphicsApi::ALL
+        .into_iter()
+        .find(|graphics_api| graphics_api_label(*graphics_api) == label)
+}

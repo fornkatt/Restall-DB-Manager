@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 
 export struct ComponentNeedFields {
     component-name: string,
@@ -25,6 +25,21 @@ export struct GameModFields {
     recommends: [ComponentNeedFields],
 }
 
+export struct GameModFieldErrors {
+    name: string,
+    maintainer: string,
+    notes: string,
+    snapshot-64: string,
+    snapshot-32: string,
+    nexus-mods: string,
+    game-banana: string,
+    discord: string,
+    discussion: string,
+    depends: string,
+    recommends: string,
+    entry: string,
+}
+
 component FormField inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
@@ -36,6 +51,29 @@ component FormField inherits VerticalLayout {
     LineEdit {
         read-only: true;
         text: root.value;
+    }
+}
+
+component EditableFormField inherits VerticalLayout {
+    in property <string> label;
+    in-out property <string> value;
+    in property <string> error;
+    callback edited();
+
+    Text {
+        text: root.label;
+    }
+
+    LineEdit {
+        text <=> root.value;
+        edited => {
+            root.edited();
+        }
+    }
+
+    if root.error != "": Text {
+        text: root.error;
+        wrap: word-wrap;
     }
 }
 
@@ -61,7 +99,11 @@ component ComponentNeedRows inherits VerticalLayout {
 }
 
 export component GameModFormPanel inherits ScrollView {
-    in property <GameModFields> game-mod;
+    in-out property <GameModFields> game-mod;
+    in property <GameModFieldErrors> errors;
+    in-out property <bool> edited;
+    callback apply-requested();
+    callback discard-requested();
 
     VerticalLayout {
         FormField {
@@ -69,14 +111,22 @@ export component GameModFormPanel inherits ScrollView {
             value: root.game-mod.id;
         }
 
-        FormField {
+        EditableFormField {
             label: "Name";
-            value: root.game-mod.name;
+            value <=> root.game-mod.name;
+            error: root.errors.name;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "Maintainer";
-            value: root.game-mod.maintainer;
+            value <=> root.game-mod.maintainer;
+            error: root.errors.maintainer;
+            edited => {
+                root.edited = true;
+            }
         }
 
         FormField {
@@ -94,39 +144,70 @@ export component GameModFormPanel inherits ScrollView {
         }
 
         TextEdit {
-            read-only: true;
-            text: root.game-mod.notes;
+            text <=> root.game-mod.notes;
             min-height: 80px;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        if root.errors.notes != "": Text {
+            text: root.errors.notes;
+            wrap: word-wrap;
+        }
+
+        EditableFormField {
             label: "64-bit snapshot";
-            value: root.game-mod.snapshot-64;
+            value <=> root.game-mod.snapshot-64;
+            error: root.errors.snapshot-64;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "32-bit snapshot";
-            value: root.game-mod.snapshot-32;
+            value <=> root.game-mod.snapshot-32;
+            error: root.errors.snapshot-32;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "Nexus Mods";
-            value: root.game-mod.nexus-mods;
+            value <=> root.game-mod.nexus-mods;
+            error: root.errors.nexus-mods;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "GameBanana";
-            value: root.game-mod.game-banana;
+            value <=> root.game-mod.game-banana;
+            error: root.errors.game-banana;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "Discord";
-            value: root.game-mod.discord;
+            value <=> root.game-mod.discord;
+            error: root.errors.discord;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        EditableFormField {
             label: "GitHub discussion";
-            value: root.game-mod.discussion;
+            value <=> root.game-mod.discussion;
+            error: root.errors.discussion;
+            edited => {
+                root.edited = true;
+            }
         }
 
         ComponentNeedRows {
@@ -134,9 +215,48 @@ export component GameModFormPanel inherits ScrollView {
             needs: root.game-mod.depends;
         }
 
+        if root.errors.depends != "": Text {
+            text: root.errors.depends;
+            wrap: word-wrap;
+        }
+
         ComponentNeedRows {
             label: "Recommends";
             needs: root.game-mod.recommends;
+        }
+
+        if root.errors.recommends != "": Text {
+            text: root.errors.recommends;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: "Apply";
+                enabled: root.edited;
+                clicked => {
+                    root.apply-requested();
+                }
+            }
+
+            Button {
+                text: "Discard";
+                enabled: root.edited;
+                clicked => {
+                    root.discard-requested();
+                }
+            }
+        }
+
+        if root.edited: Text {
+            text: "Apply or discard these changes before you select another game mod, reload or save.";
+            wrap: word-wrap;
+        }
+        if root.errors.entry != "": Text {
+            text: root.errors.entry;
+            wrap: word-wrap;
         }
     }
 }

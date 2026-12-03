@@ -5,6 +5,7 @@ use super::editor::{DuplicateEntry, DuplicateId};
 use super::labels::{component_label, graphics_api_label};
 use super::{EntryFieldProblem, EntryProblem, LoadGameModsError, StoreGameModsError};
 use crate::Failure;
+use crate::renodx::game_mods::draft::GameModDraftErrors;
 use domain::component::{Component, ComponentNeedsProblem};
 use domain::id::{ModId, ModIdProblem};
 use domain::link::LinkProblem;
@@ -16,6 +17,8 @@ use std::path::Path;
 
 const SEE_THE_LOG: &str = "See the log for details.";
 const EDITS_ARE_KEPT: &str = "Your edits are still here.";
+const NO_SOURCE_LINK: &str =
+    "has no source link (a snapshot, Nexus Mods, GameBanana or Discord link)";
 
 pub(super) fn load_failure(error: &LoadGameModsError) -> Failure {
     match error {
@@ -110,7 +113,7 @@ pub(super) fn store_failure(error: &StoreGameModsError) -> Failure {
             ],
         ),
         StoreGameModsError::Unwritable { path, .. } => failure(
-            "Not saved. The game mods file could not be written.",
+            "The game mods file could not be written.",
             vec![
                 EDITS_ARE_KEPT.to_string(),
                 file_detail(path),
@@ -120,11 +123,51 @@ pub(super) fn store_failure(error: &StoreGameModsError) -> Failure {
     }
 }
 
-pub(super) fn game_mod_not_in_list_failure() -> Failure {
+pub(super) fn list_changed_failure() -> Failure {
     failure(
-        "That game mod is no longer in the list.",
-        vec!["Select a game mod from the list again.".to_string()],
+        "The list changed since you selected that game mod.",
+        vec!["Select the game mod again.".to_string()],
     )
+}
+
+pub(super) fn unsaved_changes_failure() -> Failure {
+    failure(
+        "Game mods not reloaded because you have unsaved changes.",
+        vec!["Save or discard them first.".to_string()],
+    )
+}
+
+pub(super) fn saved_message() -> String {
+    "Successfully saved the game mods file.".to_string()
+}
+
+pub(super) fn game_mod_draft_errors(problems: &[EntryFieldProblem]) -> GameModDraftErrors {
+    let mut errors = GameModDraftErrors::default();
+
+    for problem in problems {
+        let error = Some(game_mod_draft_error(*problem));
+
+        match problem {
+            EntryFieldProblem::Id(_) => unreachable!("the form cannot change an id yet"),
+            EntryFieldProblem::Name(_) => errors.name = error,
+            EntryFieldProblem::Maintainer(_) => errors.maintainer = error,
+            EntryFieldProblem::Notes(_) => errors.notes = error,
+            EntryFieldProblem::Snapshot64(_) => errors.snapshot_64 = error,
+            EntryFieldProblem::Snapshot32(_) => errors.snapshot_32 = error,
+            EntryFieldProblem::NexusMods(_) => errors.nexus_mods = error,
+            EntryFieldProblem::GameBanana(_) => errors.game_banana = error,
+            EntryFieldProblem::Discord(_) => errors.discord = error,
+            EntryFieldProblem::Discussion(_) => errors.discussion = error,
+            EntryFieldProblem::Depends(_) | EntryFieldProblem::DependsNotes { .. } => {
+                errors.depends = error;
+            }
+            EntryFieldProblem::Recommends(_) | EntryFieldProblem::RecommendsNotes { .. } => {
+                errors.recommends = error;
+            }
+            EntryFieldProblem::Entry(_) => errors.entry = error,
+        }
+    }
+    errors
 }
 
 pub(super) fn duplicate_name_notice(duplicate: &DuplicateName) -> String {
@@ -176,6 +219,15 @@ fn entry_problem_detail(problem: &EntryProblem) -> String {
         problem.name_text,
         field_problem_text(problem.problem)
     )
+}
+
+fn game_mod_draft_error(problem: EntryFieldProblem) -> String {
+    match problem {
+        EntryFieldProblem::Entry(GameModProblem::NoSourceLink) => {
+            format!("This game mod {NO_SOURCE_LINK}.")
+        }
+        problem => sentence(&field_problem_text(problem)),
+    }
 }
 
 fn duplicate_id_detail(duplicate_id: &DuplicateId) -> String {
@@ -290,9 +342,7 @@ fn link_problem_phrase(problem: LinkProblem) -> &'static str {
 
 fn game_mod_problem_text(problem: GameModProblem) -> String {
     match problem {
-        GameModProblem::NoSourceLink => {
-            "it has no source link (a snapshot, Nexus Mods, GameBanana or Discord link)".to_string()
-        }
+        GameModProblem::NoSourceLink => format!("it {NO_SOURCE_LINK}"),
         GameModProblem::ComponentInBothLists(component) => format!(
             "{} is in both depends and recommends",
             component_phrase(component)
@@ -339,5 +389,14 @@ fn joined_with_and(parts: &[String]) -> String {
         [] => String::new(),
         [only] => only.clone(),
         [all_but_last @ .., last] => format!("{} and {last}", all_but_last.join(", ")),
+    }
+}
+
+fn sentence(fragment: &str) -> String {
+    let mut characters = fragment.chars();
+
+    match characters.next() {
+        Some(first) => format!("{}{}.", first.to_uppercase(), characters.as_str()),
+        None => String::new(),
     }
 }

@@ -4,7 +4,7 @@
 use crate::work::WorkRequest;
 use crate::{ResultSink, WorkResult};
 use application::Failure;
-use application::renodx::game_mods::{GameModsSession, LoadGameMods};
+use application::renodx::game_mods::{GameModDraft, GameModsSession, LoadGameMods, StoreGameMods};
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread::JoinHandle;
@@ -35,7 +35,7 @@ pub struct WorkerThread {
 impl Worker {
     pub fn start<F, S>(game_mods_file: F, sink: S) -> io::Result<Worker>
     where
-        F: LoadGameMods + Send + 'static,
+        F: LoadGameMods + StoreGameMods + Send + 'static,
         S: ResultSink,
     {
         let (requests, pending_requests) = mpsc::channel();
@@ -59,8 +59,32 @@ impl WorkRequests {
         self.send(WorkRequest::OpenGameMods)
     }
 
-    pub fn select_game_mod(&self, entry_index: usize) -> Result<(), Failure> {
-        self.send(WorkRequest::SelectGameMod { entry_index })
+    pub fn discard_changes_and_open_game_mods(&self) -> Result<(), Failure> {
+        self.send(WorkRequest::DiscardChangesAndOpenGameMods)
+    }
+
+    pub fn select_game_mod(&self, list_revision: u32, entry_index: usize) -> Result<(), Failure> {
+        self.send(WorkRequest::SelectGameMod {
+            list_revision,
+            entry_index,
+        })
+    }
+
+    pub fn apply_game_mod(
+        &self,
+        list_revision: u32,
+        entry_index: usize,
+        draft: GameModDraft,
+    ) -> Result<(), Failure> {
+        self.send(WorkRequest::ApplyGameMod {
+            list_revision,
+            entry_index,
+            draft: Box::new(draft),
+        })
+    }
+
+    pub fn save_game_mods(&self) -> Result<(), Failure> {
+        self.send(WorkRequest::SaveGameMods)
     }
 
     fn send(&self, request: WorkRequest) -> Result<(), Failure> {
@@ -81,19 +105,39 @@ impl WorkerThread {
     }
 }
 
-fn serve_requests<F: LoadGameMods, S: ResultSink>(
-    game_mods_file: &F,
-    sink: &S,
-    pending_requests: &Receiver<WorkRequest>,
-) {
+fn serve_requests<F, S>(game_mods_file: &F, sink: &S, pending_requests: &Receiver<WorkRequest>)
+where
+    F: LoadGameMods + StoreGameMods,
+    S: ResultSink,
+{
     let mut game_mods = GameModsSession::new();
 
     for request in pending_requests {
         let result = match request {
             WorkRequest::OpenGameMods => WorkResult::OpenGameMods(game_mods.open(game_mods_file)),
-            WorkRequest::SelectGameMod { entry_index } => {
-                WorkResult::SelectGameMod(game_mods.select_game_mod(entry_index).map(Box::new))
+            WorkRequest::DiscardChangesAndOpenGameMods => {
+                WorkResult::DiscardChangesAndOpenGameMods(
+                    game_mods.discard_changes_and_open(game_mods_file),
+                )
             }
+            WorkRequest::SelectGameMod {
+                list_revision,
+                entry_index,
+            } => WorkResult::SelectGameMod(
+                game_mods
+                    .select_game_mod(list_revision, entry_index)
+                    .map(Box::new),
+            ),
+            WorkRequest::ApplyGameMod {
+                list_revision,
+                entry_index,
+                draft,
+            } => WorkResult::ApplyGameMod(game_mods.apply_game_mod(
+                list_revision,
+                entry_index,
+                &draft,
+            )),
+            WorkRequest::SaveGameMods => WorkResult::SaveGameMods(game_mods.save(game_mods_file)),
             WorkRequest::Stop => return,
         };
         sink.deliver(result);

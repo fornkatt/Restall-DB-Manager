@@ -34,6 +34,8 @@ pub enum ComponentNeedsProblem {
 }
 
 impl Component {
+    pub const ALL: [Component; 2] = [Component::ReFramework, Component::DxvkSource1ReShadeProxy];
+
     /// The graphics API the game needs to be set to for this component, if it needs one.
     pub fn graphics_api(self) -> Option<GraphicsApi> {
         match self {

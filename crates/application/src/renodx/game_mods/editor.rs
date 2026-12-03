@@ -4,7 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use super::{GameModSummary, LoadGameMods, LoadedGameMods, StoreGameMods, messages};
+use super::{
+    EntryFieldProblem, GameModSummary, LoadGameMods, LoadedGameMods, StoreGameMods, messages,
+};
 use crate::renodx::game_mods::draft::GameModDraft;
 use crate::{Failure, FileStamp};
 use domain::id::ModId;
@@ -15,13 +17,14 @@ use std::error::Error;
 
 /// A game mods file held in memory after a successful open.
 #[derive(Debug)]
-pub struct GameModsEditor {
+pub(super) struct GameModsEditor {
     game_mods: GameMods,
     stamp: FileStamp,
+    unsaved_changes: bool,
 }
 
 impl GameModsEditor {
-    pub fn open<F: LoadGameMods>(file: &F) -> Result<GameModsEditor, Failure> {
+    pub(super) fn open<F: LoadGameMods>(file: &F) -> Result<GameModsEditor, Failure> {
         let LoadedGameMods { entries, stamp } = match file.load() {
             Ok(loaded) => loaded,
             Err(error) => {
@@ -44,13 +47,18 @@ impl GameModsEditor {
         }
         tracing::info!(entries = game_mods.len(), "opened the game mods file");
 
-        Ok(GameModsEditor { game_mods, stamp })
+        Ok(GameModsEditor {
+            game_mods,
+            stamp,
+            unsaved_changes: false,
+        })
     }
 
-    pub fn save<F: StoreGameMods>(&mut self, file: &F) -> Result<(), Failure> {
+    pub(super) fn save<F: StoreGameMods>(&mut self, file: &F) -> Result<(), Failure> {
         match file.store(&self.game_mods, &self.stamp) {
             Ok(stamp) => {
                 self.stamp = stamp;
+                self.unsaved_changes = false;
 
                 tracing::info!(entries = self.game_mods.len(), "saved the game mods file");
 
@@ -67,7 +75,41 @@ impl GameModsEditor {
         }
     }
 
-    pub fn summaries(&self) -> Vec<GameModSummary> {
+    /// Replaces the entry only when the draft differs from it.
+    pub(super) fn apply_game_mod(
+        &mut self,
+        entry_index: usize,
+        draft: &GameModDraft,
+    ) -> Result<(), Vec<EntryFieldProblem>> {
+        let current = self.entry(entry_index);
+
+        // Temporary id check
+        assert_eq!(
+            draft.id,
+            current.id().as_str(),
+            "the draft's id should match the selected entry"
+        );
+
+        let game_mod = draft.to_game_mod()?;
+
+        if &game_mod != current {
+            let id = current.id().clone();
+
+            self.game_mods
+                .replace(&id, game_mod)
+                .expect("an entry that keeps its id should always be replaceable");
+
+            self.unsaved_changes = true;
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn has_unsaved_changes(&self) -> bool {
+        self.unsaved_changes
+    }
+
+    pub(super) fn summaries(&self) -> Vec<GameModSummary> {
         let mut summaries = Vec::with_capacity(self.game_mods.len());
 
         for (entry_index, game_mod) in self.game_mods.iter().enumerate() {
@@ -76,14 +118,15 @@ impl GameModsEditor {
         summaries
     }
 
-    pub(super) fn draft(&self, entry_index: usize) -> Option<GameModDraft> {
-        self.game_mods
-            .iter()
-            .nth(entry_index)
-            .map(GameModDraft::from_game_mod)
+    pub(super) fn summary(&self, entry_index: usize) -> GameModSummary {
+        GameModSummary::from_game_mod(entry_index, self.entry(entry_index))
     }
 
-    pub fn notices(&self) -> Vec<String> {
+    pub(super) fn draft(&self, entry_index: usize) -> GameModDraft {
+        GameModDraft::from_game_mod(self.entry(entry_index))
+    }
+
+    pub(super) fn notices(&self) -> Vec<String> {
         let mut notices = Vec::new();
 
         for duplicate_name in self.game_mods.duplicate_names() {
@@ -93,6 +136,13 @@ impl GameModsEditor {
             notices.push(messages::addon_drift_notice(&drift));
         }
         notices
+    }
+
+    fn entry(&self, entry_index: usize) -> &GameMod {
+        self.game_mods
+            .iter()
+            .nth(entry_index)
+            .expect("an entry index should come from the list it is used on")
     }
 }
 
