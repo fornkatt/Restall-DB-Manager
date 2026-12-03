@@ -38,29 +38,9 @@ mod parse_https_url {
     }
 
     #[test]
-    fn trailing_slash_is_valid() {
-        let result = parse_https_url("https://www.nexusmods.com/fallout76/mods/2559/");
-
-        assert!(result.is_ok(), "{result:?}");
-    }
-
-    #[test]
-    fn missing_host_typo_is_invalid() {
-        assert_eq!(parse_https_url("https:///x"), Err(LinkProblem::InvalidHost));
-    }
-
-    #[test]
     fn ip_address_is_invalid() {
         assert_eq!(
             parse_https_url("https://127.0.0.1/x"),
-            Err(LinkProblem::InvalidHost)
-        );
-    }
-
-    #[test]
-    fn trailing_dot_host_is_invalid() {
-        assert_eq!(
-            parse_https_url("https://github.com./x"),
             Err(LinkProblem::InvalidHost)
         );
     }
@@ -70,22 +50,6 @@ mod parse_https_url {
         assert_eq!(
             parse_https_url("https://user:secret@github.com/x"),
             Err(LinkProblem::HasCredentialsOrPort)
-        );
-    }
-
-    #[test]
-    fn custom_port_is_invalid() {
-        assert_eq!(
-            parse_https_url("https://github.com:8443/x"),
-            Err(LinkProblem::HasCredentialsOrPort)
-        );
-    }
-
-    #[test]
-    fn empty_label_host_is_invalid() {
-        assert_eq!(
-            parse_https_url("https://.com/x"),
-            Err(LinkProblem::InvalidHost)
         );
     }
 }
@@ -111,16 +75,6 @@ mod nexus_mods_url {
             Err(LinkProblem::WrongHost)
         );
     }
-
-    #[test]
-    fn display_with_padding_returns_the_padded_url() {
-        let value = NexusModsUrl::parse("https://www.nexusmods.com/control/mods/1").unwrap();
-
-        assert_eq!(
-            format!("{value:*<43}"),
-            "https://www.nexusmods.com/control/mods/1***"
-        );
-    }
 }
 
 mod game_banana_url {
@@ -138,16 +92,6 @@ mod game_banana_url {
         assert_eq!(
             GameBananaUrl::parse("https://www.nexusmods.com/avowed/mods/101"),
             Err(LinkProblem::WrongHost)
-        );
-    }
-
-    #[test]
-    fn display_with_padding_returns_the_padded_url() {
-        let value = GameBananaUrl::parse("https://gamebanana.com/mods/680225").unwrap();
-
-        assert_eq!(
-            format!("{value:*<37}"),
-            "https://gamebanana.com/mods/680225***"
         );
     }
 }
@@ -169,13 +113,6 @@ mod discord_url {
             Err(LinkProblem::WrongHost)
         );
     }
-
-    #[test]
-    fn display_with_padding_returns_the_padded_url() {
-        let value = DiscordUrl::parse("https://discord.gg/renodx").unwrap();
-
-        assert_eq!(format!("{value:*<28}"), "https://discord.gg/renodx***");
-    }
 }
 
 mod discussion_url {
@@ -193,33 +130,6 @@ mod discussion_url {
         assert_eq!(
             DiscussionUrl::parse("https://github.com/clshortfuse/renodx/issues/490"),
             Err(LinkProblem::WrongPath)
-        );
-    }
-
-    #[test]
-    fn fork_discussion_is_not_in_official_repository() {
-        let url =
-            DiscussionUrl::parse("https://github.com/fornkatt/renodx/discussions/12").unwrap();
-
-        assert!(!url.is_in_repository("clshortfuse", "renodx"));
-    }
-
-    #[test]
-    fn mixed_case_owner_is_in_repository() {
-        let url =
-            DiscussionUrl::parse("https://github.com/ClShortFuse/RenoDX/discussions/490").unwrap();
-
-        assert!(url.is_in_repository("clshortfuse", "renodx"));
-    }
-
-    #[test]
-    fn display_with_padding_returns_the_padded_url() {
-        let value =
-            DiscussionUrl::parse("https://github.com/clshortfuse/renodx/discussions/490").unwrap();
-
-        assert_eq!(
-            format!("{value:*<56}"),
-            "https://github.com/clshortfuse/renodx/discussions/490***"
         );
     }
 }

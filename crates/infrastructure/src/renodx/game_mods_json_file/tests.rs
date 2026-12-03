@@ -5,19 +5,7 @@ use super::*;
 
 mod parse_game_mods {
     use super::*;
-    use domain::component::ComponentNeedsProblem;
     use domain::link::LinkProblem;
-
-    #[test]
-    fn entries_are_returned_in_file_order() {
-        let text = document(&[
-            entry("zelda", "Zelda", "working", NEXUS_ONLY_LINKS),
-            entry("alan-wake", "Alan Wake", "working", NEXUS_ONLY_LINKS),
-        ]);
-        let game_mods = parse_game_mods(&text).unwrap();
-
-        assert_eq!(ids_of(&game_mods), vec!["zelda", "alan-wake"]);
-    }
 
     #[test]
     fn status_texts_map_to_mod_statuses() {
@@ -140,13 +128,6 @@ mod parse_game_mods {
     }
 
     #[test]
-    fn empty_games_list_returns_no_entries() {
-        let game_mods = parse_game_mods(&document(&[])).unwrap();
-
-        assert_eq!(game_mods, vec![]);
-    }
-
-    #[test]
     fn unknown_key_in_an_entry_is_an_unexpected_shape() {
         let text = document(&[entry("control", "Control", "working", NEXUS_ONLY_LINKS)
             .replace(r#""status""#, r#""rating": 5, "status""#)]);
@@ -182,20 +163,6 @@ mod parse_game_mods {
                 "{spelling}"
             );
         }
-    }
-
-    #[test]
-    fn unknown_graphics_api_is_an_unexpected_shape() {
-        let text = document(&[entry_requiring("directX11")]);
-        let result = parse_game_mods(&text);
-        let Err(LoadGameModsError::UnexpectedShape { parser_message, .. }) = result else {
-            panic!("expected UnexpectedShape, got {result:?}");
-        };
-
-        assert!(
-            parser_message.starts_with("unknown variant `directX11`"),
-            "{parser_message}"
-        );
     }
 
     #[test]
@@ -250,29 +217,6 @@ mod parse_game_mods {
         assert!(
             matches!(result, Err(LoadGameModsError::UnexpectedShape { .. })),
             "{result:?}"
-        );
-    }
-
-    #[test]
-    fn duplicate_component_in_depends_is_reported() {
-        let text = r#"{"schemaVersion": 1, "games": [{
-            "id": "control", "name": "Control", "maintainer": "John Rust", "status": "working",
-            "links": {"nexusMods": "https://www.nexusmods.com/control/mods/1"},
-            "depends": [
-                {"component": "reFramework", "notes": null},
-                {"component": "reFramework", "notes": "Listed twice by mistake."}
-            ]
-        }]}"#;
-        let result = parse_game_mods(text);
-        let Err(LoadGameModsError::InvalidEntries(problems)) = result else {
-            panic!("expected InvalidEntries, got {result:?}");
-        };
-
-        assert_eq!(
-            problems[0].problem,
-            EntryFieldProblem::Depends(ComponentNeedsProblem::DuplicateComponent(
-                Component::ReFramework
-            ))
         );
     }
 

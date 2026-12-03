@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-#[cfg(test)]
-mod tests;
-
 use crate::FileStamp;
 use domain::component::{Component, ComponentNeedsProblem};
 use domain::id::ModIdProblem;

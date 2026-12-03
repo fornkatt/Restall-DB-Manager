@@ -12,7 +12,7 @@ use crate::renodx::game_mods::EntryFieldProblem;
 use domain::component::{Component, ComponentNeed, ComponentNeeds};
 use domain::graphics_api::GraphicsApi;
 use domain::id::ModId;
-use domain::link::{DiscordUrl, DiscussionUrl, GameBananaUrl, LinkProblem, NexusModsUrl};
+use domain::link::{DiscordUrl, DiscussionUrl, GameBananaUrl, NexusModsUrl};
 use domain::renodx::{Addon32Url, Addon64Url, GameMod, GameModParts, ModLinks};
 use domain::text::{GameName, Maintainer, Notes, TextProblem};
 use std::fmt;
@@ -101,7 +101,7 @@ impl GameModDraft {
             &mut problems,
         );
         let notes = ok_or_record_err(
-            notes_from_text(&self.notes).map_err(EntryFieldProblem::Notes),
+            optional_value_from_text(&self.notes, Notes::parse).map_err(EntryFieldProblem::Notes),
             &mut problems,
         );
         let links = self.links(&mut problems);
@@ -140,27 +140,33 @@ impl GameModDraft {
 
     fn links(&self, problems: &mut Vec<EntryFieldProblem>) -> Option<ModLinks> {
         let snapshot_64 = ok_or_record_err(
-            addon_64_url_from_text(&self.snapshot_64).map_err(EntryFieldProblem::Snapshot64),
+            optional_value_from_text(&self.snapshot_64, Addon64Url::parse)
+                .map_err(EntryFieldProblem::Snapshot64),
             problems,
         );
         let snapshot_32 = ok_or_record_err(
-            addon_32_url_from_text(&self.snapshot_32).map_err(EntryFieldProblem::Snapshot32),
+            optional_value_from_text(&self.snapshot_32, Addon32Url::parse)
+                .map_err(EntryFieldProblem::Snapshot32),
             problems,
         );
         let nexus_mods = ok_or_record_err(
-            nexus_mods_url_from_text(&self.nexus_mods).map_err(EntryFieldProblem::NexusMods),
+            optional_value_from_text(&self.nexus_mods, NexusModsUrl::parse)
+                .map_err(EntryFieldProblem::NexusMods),
             problems,
         );
         let game_banana = ok_or_record_err(
-            game_banana_url_from_text(&self.game_banana).map_err(EntryFieldProblem::GameBanana),
+            optional_value_from_text(&self.game_banana, GameBananaUrl::parse)
+                .map_err(EntryFieldProblem::GameBanana),
             problems,
         );
         let discord = ok_or_record_err(
-            discord_url_from_text(&self.discord).map_err(EntryFieldProblem::Discord),
+            optional_value_from_text(&self.discord, DiscordUrl::parse)
+                .map_err(EntryFieldProblem::Discord),
             problems,
         );
         let discussion = ok_or_record_err(
-            discussion_url_from_text(&self.discussion).map_err(EntryFieldProblem::Discussion),
+            optional_value_from_text(&self.discussion, DiscussionUrl::parse)
+                .map_err(EntryFieldProblem::Discussion),
             problems,
         );
 
@@ -225,52 +231,13 @@ fn graphics_api_from_label_or_empty(text: &str) -> Option<GraphicsApi> {
     }
 }
 
-fn notes_from_text(text: &str) -> Result<Option<Notes>, TextProblem> {
+fn optional_value_from_text<T, P>(
+    text: &str,
+    parse: impl Fn(&str) -> Result<T, P>,
+) -> Result<Option<T>, P> {
     match text {
         "" => Ok(None),
-        text => Notes::parse(text).map(Some),
-    }
-}
-
-fn addon_64_url_from_text(text: &str) -> Result<Option<Addon64Url>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => Addon64Url::parse(text).map(Some),
-    }
-}
-
-fn addon_32_url_from_text(text: &str) -> Result<Option<Addon32Url>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => Addon32Url::parse(text).map(Some),
-    }
-}
-
-fn nexus_mods_url_from_text(text: &str) -> Result<Option<NexusModsUrl>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => NexusModsUrl::parse(text).map(Some),
-    }
-}
-
-fn game_banana_url_from_text(text: &str) -> Result<Option<GameBananaUrl>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => GameBananaUrl::parse(text).map(Some),
-    }
-}
-
-fn discord_url_from_text(text: &str) -> Result<Option<DiscordUrl>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => DiscordUrl::parse(text).map(Some),
-    }
-}
-
-fn discussion_url_from_text(text: &str) -> Result<Option<DiscussionUrl>, LinkProblem> {
-    match text {
-        "" => Ok(None),
-        text => DiscussionUrl::parse(text).map(Some),
+        text => parse(text).map(Some),
     }
 }
 
@@ -302,7 +269,7 @@ fn needs_from_drafts(
     for draft in drafts {
         let component = component_from_label(&draft.component)
             .expect("a draft's component should be a component label");
-        let notes = notes_from_text(&draft.notes)
+        let notes = optional_value_from_text(&draft.notes, Notes::parse)
             .map_err(|problem| ComponentNotesProblem { component, problem })?;
 
         needs.push(ComponentNeed { component, notes });

@@ -74,9 +74,6 @@ impl GameMod {
         }
         Ok(GameMod { parts })
     }
-    pub fn into_parts(self) -> GameModParts {
-        self.parts
-    }
     pub fn id(&self) -> &ModId {
         &self.parts.id
     }

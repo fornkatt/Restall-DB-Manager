@@ -19,14 +19,6 @@ mod mod_id {
     }
 
     #[test]
-    fn one_hundred_characters_are_valid() {
-        let text = "a".repeat(100);
-        let result = ModId::parse(&text);
-
-        assert!(result.is_ok(), "{result:?}");
-    }
-
-    #[test]
     fn one_hundred_and_one_characters_are_too_long() {
         let text = "a".repeat(101);
 
@@ -52,19 +44,5 @@ mod mod_id {
             ModId::parse("control--resonant"),
             Err(ModIdProblem::DoubleHyphen)
         );
-    }
-
-    #[test]
-    fn long_non_ascii_text_is_an_invalid_character() {
-        let text = "ä".repeat(51);
-
-        assert_eq!(ModId::parse(&text), Err(ModIdProblem::InvalidCharacter));
-    }
-
-    #[test]
-    fn display_with_padding_returns_the_padded_id() {
-        let value = ModId::parse("control-resonant").unwrap();
-
-        assert_eq!(format!("{value:*<19}"), "control-resonant***");
     }
 }

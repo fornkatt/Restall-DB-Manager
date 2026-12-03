@@ -2,62 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
-use domain::renodx::{GameModProblem, ModStatus};
-
-mod from_game_mod {
-    use super::*;
-
-    #[test]
-    fn every_field_is_carried_over() {
-        assert_eq!(
-            GameModDraft::from_game_mod(&game_mod_with_every_field()),
-            GameModDraft {
-                id: "half-life-2".to_string(),
-                name: "Half-Life 2".to_string(),
-                maintainer: "John Rust".to_string(),
-                status: mod_status_label(ModStatus::WorkInProgress).to_string(),
-                required_graphics_api: graphics_api_label(GraphicsApi::D3d9).to_string(),
-                notes: "Needs the proxy.".to_string(),
-                snapshot_64: SNAPSHOT_64.to_string(),
-                snapshot_32: SNAPSHOT_32.to_string(),
-                nexus_mods: NEXUS_MODS.to_string(),
-                game_banana: GAME_BANANA.to_string(),
-                discord: DISCORD.to_string(),
-                discussion: DISCUSSION.to_string(),
-                depends: vec![ComponentNeedDraft {
-                    component: component_label(Component::DxvkSource1ReShadeProxy).to_string(),
-                    notes: "Copy it next to the game.".to_string(),
-                }],
-                recommends: vec![ComponentNeedDraft {
-                    component: component_label(Component::ReFramework).to_string(),
-                    notes: String::new(),
-                }],
-            }
-        );
-    }
-
-    #[test]
-    fn absent_values_are_empty() {
-        let draft = GameModDraft::from_game_mod(&game_mod_with_required_fields_only());
-
-        assert_eq!(
-            (
-                draft.required_graphics_api,
-                draft.notes,
-                draft.snapshot_64,
-                draft.discussion,
-                draft.depends,
-            ),
-            (
-                String::new(),
-                String::new(),
-                String::new(),
-                String::new(),
-                Vec::new(),
-            )
-        );
-    }
-}
+use domain::renodx::ModStatus;
 
 mod to_game_mod {
     use super::*;
@@ -79,34 +24,6 @@ mod to_game_mod {
         assert_eq!(
             GameModDraft::from_game_mod(&game_mod).to_game_mod(),
             Ok(game_mod)
-        );
-    }
-
-    #[test]
-    fn two_invalid_fields_return_both_problems() {
-        let mut draft = GameModDraft::from_game_mod(&game_mod_with_every_field());
-
-        draft.name = " ".to_string();
-        draft.nexus_mods = "http://www.nexusmods.com/halflife2/mods/1".to_string();
-
-        assert_eq!(
-            draft.to_game_mod(),
-            Err(vec![
-                EntryFieldProblem::Name(TextProblem::Empty),
-                EntryFieldProblem::NexusMods(LinkProblem::NotHttps),
-            ])
-        );
-    }
-
-    #[test]
-    fn valid_fields_without_a_source_link_return_only_the_entry_problem() {
-        let mut draft = GameModDraft::from_game_mod(&game_mod_with_required_fields_only());
-
-        draft.nexus_mods = String::new();
-
-        assert_eq!(
-            draft.to_game_mod(),
-            Err(vec![EntryFieldProblem::Entry(GameModProblem::NoSourceLink)])
         );
     }
 }

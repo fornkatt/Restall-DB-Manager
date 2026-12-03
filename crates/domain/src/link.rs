@@ -91,17 +91,6 @@ impl DiscussionUrl {
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
-
-    /// Compares owner and repository names case-insensitively.
-    pub fn is_in_repository(&self, owner: &str, repository: &str) -> bool {
-        match non_empty_path_segments(&self.0).as_slice() {
-            [found_owner, found_repository, ..] => {
-                found_owner.eq_ignore_ascii_case(owner)
-                    && found_repository.eq_ignore_ascii_case(repository)
-            }
-            _ => false,
-        }
-    }
 }
 
 impl fmt::Display for NexusModsUrl {

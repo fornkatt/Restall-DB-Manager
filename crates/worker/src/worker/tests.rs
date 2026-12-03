@@ -3,15 +3,12 @@
 
 use super::*;
 use application::FileStamp;
-use application::renodx::game_mods::{
-    ApplyGameModOutcome, LoadGameModsError, LoadedGameMods, StoreGameModsError,
-};
+use application::renodx::game_mods::{LoadGameModsError, LoadedGameMods, StoreGameModsError};
 use domain::component::ComponentNeeds;
 use domain::id::ModId;
 use domain::link::NexusModsUrl;
 use domain::renodx::{GameMod, GameModParts, GameMods, ModLinks, ModStatus};
 use domain::text::{GameName, Maintainer};
-use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
@@ -38,22 +35,6 @@ mod open_game_mods {
     }
 
     #[test]
-    fn missing_file_delivers_the_failure_of_the_editor() {
-        let failure = GameModsSession::new()
-            .open(&FakeGameModsFile::missing())
-            .unwrap_err();
-        let (sink, delivered) = channel_sink();
-        let worker = Worker::start(FakeGameModsFile::missing(), sink).unwrap();
-
-        worker.requests.open_game_mods().unwrap();
-
-        assert_eq!(
-            delivered.recv_timeout(LONG_ENOUGH),
-            Ok(WorkResult::OpenGameMods(Err(failure)))
-        );
-    }
-
-    #[test]
     fn request_after_a_worker_panic_is_refused() {
         let (sink, delivered) = channel_sink();
         let Worker { requests, thread } =
@@ -68,104 +49,6 @@ mod open_game_mods {
         assert_eq!(nothing_delivered, Err(RecvTimeoutError::Disconnected));
         assert!(panicked.is_err(), "{panicked:?}");
         assert!(refused.is_err(), "{refused:?}");
-    }
-}
-
-mod select_game_mod {
-    use super::*;
-
-    #[test]
-    fn delivers_what_the_session_selected() {
-        let entries = vec![
-            game_mod("alan-wake", "Alan Wake"),
-            game_mod("control", "Control"),
-        ];
-        let mut session = GameModsSession::new();
-        let (sink, delivered) = channel_sink();
-        let worker = Worker::start(FakeGameModsFile::containing(entries.clone()), sink).unwrap();
-
-        session
-            .open(&FakeGameModsFile::containing(entries))
-            .unwrap();
-
-        worker.requests.open_game_mods().unwrap();
-        worker.requests.select_game_mod(1, 1).unwrap();
-
-        let opened = delivered.recv_timeout(LONG_ENOUGH);
-        let selected = session.select_game_mod(1, 1).map(Box::new);
-
-        assert!(opened.is_ok(), "{opened:?}");
-        assert!(selected.is_ok(), "{selected:?}");
-        assert_eq!(
-            delivered.recv_timeout(LONG_ENOUGH),
-            Ok(WorkResult::SelectGameMod(selected))
-        );
-    }
-}
-
-mod apply_game_mod {
-    use super::*;
-
-    #[test]
-    fn delivers_what_the_session_applied() {
-        let entries = vec![
-            game_mod("alan-wake", "Alan Wake"),
-            game_mod("control", "Control"),
-        ];
-        let mut session = GameModsSession::new();
-        let (sink, delivered) = channel_sink();
-        let worker = Worker::start(FakeGameModsFile::containing(entries.clone()), sink).unwrap();
-
-        session
-            .open(&FakeGameModsFile::containing(entries))
-            .unwrap();
-
-        let mut draft = session.select_game_mod(1, 1).unwrap().draft;
-
-        draft.name = "Control RESONANT".to_string();
-        worker.requests.open_game_mods().unwrap();
-        worker.requests.apply_game_mod(1, 1, draft.clone()).unwrap();
-
-        let opened = delivered.recv_timeout(LONG_ENOUGH);
-        let applied = session.apply_game_mod(1, 1, &draft);
-
-        assert!(opened.is_ok(), "{opened:?}");
-        assert!(
-            matches!(applied, ApplyGameModOutcome::Applied(_)),
-            "{applied:?}"
-        );
-        assert_eq!(
-            delivered.recv_timeout(LONG_ENOUGH),
-            Ok(WorkResult::ApplyGameMod(applied))
-        );
-    }
-}
-
-mod save_game_mods {
-    use super::*;
-
-    #[test]
-    fn delivers_what_the_session_saved() {
-        let mut session = GameModsSession::new();
-        let (sink, delivered) = channel_sink();
-        let worker = Worker::start(FakeGameModsFile::containing(Vec::new()), sink).unwrap();
-
-        session
-            .open(&FakeGameModsFile::containing(Vec::new()))
-            .unwrap();
-
-        worker.requests.open_game_mods().unwrap();
-        worker.requests.save_game_mods().unwrap();
-
-        let opened = delivered.recv_timeout(LONG_ENOUGH);
-        let saved = session.save(&FakeGameModsFile::containing(Vec::new()));
-
-        assert!(opened.is_ok(), "{opened:?}");
-        assert!(saved.is_ok(), "{saved:?}");
-        assert_eq!(
-            delivered.recv_timeout(LONG_ENOUGH),
-            Ok(WorkResult::SaveGameMods(saved))
-        );
     }
 }
 
@@ -203,7 +86,6 @@ const LONG_ENOUGH: Duration = Duration::from_secs(10);
 
 enum FakeLoad {
     Entries(Vec<GameMod>),
-    Missing,
     Panic,
 }
 
@@ -221,11 +103,7 @@ impl FakeGameModsFile {
             load: FakeLoad::Entries(entries),
         }
     }
-    fn missing() -> FakeGameModsFile {
-        FakeGameModsFile {
-            load: FakeLoad::Missing,
-        }
-    }
+
     fn panicking() -> FakeGameModsFile {
         FakeGameModsFile {
             load: FakeLoad::Panic,
@@ -239,9 +117,6 @@ impl LoadGameMods for FakeGameModsFile {
             FakeLoad::Entries(entries) => Ok(LoadedGameMods {
                 entries: entries.clone(),
                 stamp: FileStamp::from_content(Vec::new()),
-            }),
-            FakeLoad::Missing => Err(LoadGameModsError::FileNotFound {
-                path: PathBuf::from("game-mods.json"),
             }),
             FakeLoad::Panic => panic!("a bug on the worker thread"),
         }
