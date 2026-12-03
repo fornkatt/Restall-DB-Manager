@@ -62,13 +62,6 @@ impl GameMods {
     pub fn get(&self, id: &ModId) -> Option<&GameMod> {
         self.entries.get(id)
     }
-    pub fn find_by_name(&self, name: &GameName) -> Option<&GameMod> {
-        let key = name.comparison_key();
-
-        self.entries
-            .values()
-            .find(|game_mod| game_mod.name().comparison_key() == key)
-    }
     pub fn iter(&self) -> btree_map::Values<'_, ModId, GameMod> {
         self.entries.values()
     }
