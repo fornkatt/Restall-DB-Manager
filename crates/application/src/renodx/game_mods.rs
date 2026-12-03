@@ -9,11 +9,13 @@ mod ports;
 mod session;
 mod summary;
 
-pub use draft::{ComponentNeedDraft, GameModDraft};
-pub use editor::GameModsEditor;
+pub use draft::{ComponentNeedDraft, GameModDraft, GameModDraftErrors};
 pub use ports::{
     EntryFieldProblem, EntryProblem, LoadGameMods, LoadGameModsError, LoadedGameMods,
     StoreGameMods, StoreGameModsError,
 };
-pub use session::{GameModsSession, OpenedGameMods, SelectedGameMod};
+pub use session::{
+    AppliedGameMod, ApplyGameModOutcome, GameModsSession, OpenedGameMods, SavedGameMods,
+    SelectedGameMod,
+};
 pub use summary::GameModSummary;

@@ -3,10 +3,11 @@
 
 use application::Failure;
 use application::renodx::game_mods::{
-    ComponentNeedDraft, GameModDraft, GameModSummary, OpenedGameMods, SelectedGameMod,
+    AppliedGameMod, ApplyGameModOutcome, ComponentNeedDraft, GameModDraft, GameModDraftErrors,
+    GameModSummary, OpenedGameMods, SavedGameMods, SelectedGameMod,
 };
-use generated::{ComponentNeedFields, GameModFields, GameModRow, MainWindow};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use generated::{ComponentNeedFields, GameModFieldErrors, GameModFields, GameModRow, MainWindow};
+use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::fmt;
 use std::rc::Rc;
 use worker::{ResultSink, WorkRequests, WorkResult};
@@ -58,13 +59,48 @@ impl UserInterface {
         });
 
         let main_window = self.main_window.as_weak();
+        let discard_and_reload_requests = Rc::clone(&requests);
+
+        self.main_window.on_discard_and_reload_requested(move || {
+            if let Some(main_window) = main_window.upgrade() {
+                request_discard_and_reload(&main_window, &discard_and_reload_requests);
+            }
+        });
+
+        let main_window = self.main_window.as_weak();
+        let save_requests = Rc::clone(&requests);
+
+        self.main_window.on_save_requested(move || {
+            if let Some(main_window) = main_window.upgrade() {
+                request_save(&main_window, &save_requests);
+            }
+        });
+
+        let main_window = self.main_window.as_weak();
+        let selection_requests = Rc::clone(&requests);
 
         self.main_window
             .on_game_mod_selection_requested(move |entry_index| {
                 if let Some(main_window) = main_window.upgrade() {
-                    request_game_mod_selection(&main_window, &requests, entry_index);
+                    request_game_mod_selection(&main_window, &selection_requests, entry_index);
                 }
             });
+
+        let main_window = self.main_window.as_weak();
+
+        self.main_window.on_apply_requested(move |edited_game_mod| {
+            if let Some(main_window) = main_window.upgrade() {
+                request_apply(&main_window, &requests, &edited_game_mod);
+            }
+        });
+
+        let main_window = self.main_window.as_weak();
+
+        self.main_window.on_form_discard_requested(move || {
+            if let Some(main_window) = main_window.upgrade() {
+                discard_form_edits(&main_window);
+            }
+        });
 
         let main_window = self.main_window.as_weak();
 
@@ -73,6 +109,15 @@ impl UserInterface {
                 clear_failure(&main_window);
             }
         });
+
+        let main_window = self.main_window.as_weak();
+
+        self.main_window
+            .window()
+            .on_close_requested(move || match main_window.upgrade() {
+                Some(main_window) => answer_close_request(&main_window),
+                None => CloseRequestResponse::HideWindow,
+            });
 
         self.main_window.run()
     }
@@ -111,22 +156,77 @@ fn request_game_mods(main_window: &MainWindow, requests: &WorkRequests) {
     }
 }
 
-fn request_game_mod_selection(main_window: &MainWindow, requests: &WorkRequests, entry_index: i32) {
-    let entry_index =
-        usize::try_from(entry_index).expect("a row's entry index should never be negative");
-
-    if let Err(failure) = requests.select_game_mod(entry_index) {
+fn request_discard_and_reload(main_window: &MainWindow, requests: &WorkRequests) {
+    if let Err(failure) = requests.discard_changes_and_open_game_mods() {
         show_failure(main_window, &failure);
     }
 }
 
+fn request_save(main_window: &MainWindow, requests: &WorkRequests) {
+    if let Err(failure) = requests.save_game_mods() {
+        show_failure(main_window, &failure);
+    }
+}
+
+fn request_game_mod_selection(main_window: &MainWindow, requests: &WorkRequests, entry_index: i32) {
+    let entry_index =
+        usize::try_from(entry_index).expect("a row's entry index should never be negative");
+
+    if let Err(failure) = requests.select_game_mod(list_revision(main_window), entry_index) {
+        show_failure(main_window, &failure);
+    }
+}
+
+fn request_apply(
+    main_window: &MainWindow,
+    requests: &WorkRequests,
+    edited_game_mod: &GameModFields,
+) {
+    let entry_index = usize::try_from(main_window.get_selected_game_mod_entry_index())
+        .expect("the selected entry index should never be negative");
+    let draft = game_mod_draft(edited_game_mod);
+
+    if let Err(failure) = requests.apply_game_mod(list_revision(main_window), entry_index, draft) {
+        show_failure(main_window, &failure);
+    }
+}
+
+fn discard_form_edits(main_window: &MainWindow) {
+    show_game_mod_form(main_window, main_window.get_selected_game_mod());
+}
+
+fn answer_close_request(main_window: &MainWindow) -> CloseRequestResponse {
+    if main_window.get_has_unsaved_changes() || main_window.get_form_edited() {
+        main_window.set_close_refused(true);
+
+        CloseRequestResponse::KeepWindowShown
+    } else {
+        CloseRequestResponse::HideWindow
+    }
+}
+
 fn show_result(main_window: &MainWindow, result: &WorkResult) {
+    main_window.set_success_message(SharedString::new());
+    main_window.set_close_refused(false);
+
     match result {
-        WorkResult::OpenGameMods(Ok(opened)) => show_opened_game_mods(main_window, opened),
-        WorkResult::SelectGameMod(Ok(selected)) => show_selected_game_mod(main_window, selected),
-        WorkResult::OpenGameMods(Err(failure)) | WorkResult::SelectGameMod(Err(failure)) => {
-            show_failure(main_window, failure);
+        WorkResult::OpenGameMods(Ok(opened))
+        | WorkResult::DiscardChangesAndOpenGameMods(Ok(opened)) => {
+            show_opened_game_mods(main_window, opened);
         }
+        WorkResult::SelectGameMod(Ok(selected)) => show_selected_game_mod(main_window, selected),
+        WorkResult::ApplyGameMod(ApplyGameModOutcome::Applied(applied)) => {
+            show_applied_game_mod(main_window, applied);
+        }
+        WorkResult::ApplyGameMod(ApplyGameModOutcome::Invalid(errors)) => {
+            show_game_mod_errors(main_window, errors);
+        }
+        WorkResult::SaveGameMods(Ok(saved)) => show_saved_game_mods(main_window, saved),
+        WorkResult::OpenGameMods(Err(failure))
+        | WorkResult::DiscardChangesAndOpenGameMods(Err(failure))
+        | WorkResult::SelectGameMod(Err(failure))
+        | WorkResult::ApplyGameMod(ApplyGameModOutcome::Refused(failure))
+        | WorkResult::SaveGameMods(Err(failure)) => show_failure(main_window, failure),
     }
 }
 
@@ -138,17 +238,57 @@ fn show_opened_game_mods(main_window: &MainWindow, opened: &OpenedGameMods) {
     }
 
     main_window.set_game_mods(ModelRc::new(VecModel::from(rows)));
+    main_window.set_list_revision(slint_list_revision(opened.list_revision));
     main_window.set_game_mod_selected(false);
-    main_window.set_selected_game_mod(GameModFields::default());
+    main_window.set_has_unsaved_changes(opened.unsaved_changes);
     main_window.set_notices(text_lines(&opened.notices));
+
+    show_game_mod_form(main_window, GameModFields::default());
 
     clear_failure(main_window);
 }
 
 fn show_selected_game_mod(main_window: &MainWindow, selected: &SelectedGameMod) {
-    main_window.set_selected_game_mod(game_mod_fields(&selected.draft));
+    show_game_mod_form(main_window, game_mod_fields(&selected.draft));
     main_window.set_selected_game_mod_entry_index(slint_int(selected.entry_index));
     main_window.set_game_mod_selected(true);
+}
+
+fn show_applied_game_mod(main_window: &MainWindow, applied: &AppliedGameMod) {
+    show_game_mod_row(main_window, &applied.summary);
+    show_game_mod_form(main_window, game_mod_fields(&applied.draft));
+
+    main_window.set_has_unsaved_changes(applied.unsaved_changes);
+    main_window.set_notices(text_lines(&applied.notices));
+}
+
+fn show_game_mod_errors(main_window: &MainWindow, errors: &GameModDraftErrors) {
+    main_window.set_game_mod_errors(game_mod_field_errors(errors));
+}
+
+fn show_saved_game_mods(main_window: &MainWindow, saved: &SavedGameMods) {
+    main_window.set_success_message(SharedString::from(saved.message.as_str()));
+    main_window.set_has_unsaved_changes(saved.unsaved_changes);
+
+    clear_failure(main_window);
+}
+
+fn show_game_mod_form(main_window: &MainWindow, fields: GameModFields) {
+    main_window.set_selected_game_mod(fields.clone());
+    main_window.set_edited_game_mod(fields);
+    main_window.set_game_mod_errors(GameModFieldErrors::default());
+    main_window.set_form_edited(false);
+}
+
+fn show_game_mod_row(main_window: &MainWindow, summary: &GameModSummary) {
+    let rows = main_window.get_game_mods();
+    let changed_row = game_mod_row(summary);
+    let row_index = rows
+        .iter()
+        .position(|row| row.entry_index == changed_row.entry_index)
+        .expect("an applied game mod should have a row in the list");
+
+    rows.set_row_data(row_index, changed_row);
 }
 
 fn show_failure(main_window: &MainWindow, failure: &Failure) {
@@ -197,6 +337,70 @@ fn component_need_fields(needs: &[ComponentNeedDraft]) -> ModelRc<ComponentNeedF
         });
     }
     ModelRc::new(VecModel::from(fields))
+}
+
+fn game_mod_draft(fields: &GameModFields) -> GameModDraft {
+    GameModDraft {
+        id: fields.id.to_string(),
+        name: fields.name.to_string(),
+        maintainer: fields.maintainer.to_string(),
+        status: fields.status.to_string(),
+        required_graphics_api: fields.required_graphics_api.to_string(),
+        notes: fields.notes.to_string(),
+        snapshot_64: fields.snapshot_64.to_string(),
+        snapshot_32: fields.snapshot_32.to_string(),
+        nexus_mods: fields.nexus_mods.to_string(),
+        game_banana: fields.game_banana.to_string(),
+        discord: fields.discord.to_string(),
+        discussion: fields.discussion.to_string(),
+        depends: component_need_drafts(&fields.depends),
+        recommends: component_need_drafts(&fields.recommends),
+    }
+}
+
+fn component_need_drafts(fields: &ModelRc<ComponentNeedFields>) -> Vec<ComponentNeedDraft> {
+    let mut drafts = Vec::new();
+
+    for need in fields.iter() {
+        drafts.push(ComponentNeedDraft {
+            component: need.component_name.to_string(),
+            notes: need.notes.to_string(),
+        });
+    }
+    drafts
+}
+
+fn game_mod_field_errors(errors: &GameModDraftErrors) -> GameModFieldErrors {
+    GameModFieldErrors {
+        name: error_text(errors.name.as_deref()),
+        maintainer: error_text(errors.maintainer.as_deref()),
+        notes: error_text(errors.notes.as_deref()),
+        snapshot_64: error_text(errors.snapshot_64.as_deref()),
+        snapshot_32: error_text(errors.snapshot_32.as_deref()),
+        nexus_mods: error_text(errors.nexus_mods.as_deref()),
+        game_banana: error_text(errors.game_banana.as_deref()),
+        discord: error_text(errors.discord.as_deref()),
+        discussion: error_text(errors.discussion.as_deref()),
+        depends: error_text(errors.depends.as_deref()),
+        recommends: error_text(errors.recommends.as_deref()),
+        entry: error_text(errors.entry.as_deref()),
+    }
+}
+
+fn error_text(error: Option<&str>) -> SharedString {
+    match error {
+        Some(error) => SharedString::from(error),
+        None => SharedString::new(),
+    }
+}
+
+fn list_revision(main_window: &MainWindow) -> u32 {
+    u32::try_from(main_window.get_list_revision())
+        .expect("the list revision should never be negative")
+}
+
+fn slint_list_revision(list_revision: u32) -> i32 {
+    i32::try_from(list_revision).expect("the list should never be opened that many times")
 }
 
 fn slint_int(entry_index: usize) -> i32 {

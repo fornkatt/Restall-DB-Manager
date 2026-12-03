@@ -11,3 +11,14 @@ pub enum GraphicsApi {
     OpenGl,
     Vulkan,
 }
+
+impl GraphicsApi {
+    pub const ALL: [GraphicsApi; 6] = [
+        GraphicsApi::D3d9,
+        GraphicsApi::D3d10,
+        GraphicsApi::D3d11,
+        GraphicsApi::D3d12,
+        GraphicsApi::OpenGl,
+        GraphicsApi::Vulkan,
+    ];
+}
