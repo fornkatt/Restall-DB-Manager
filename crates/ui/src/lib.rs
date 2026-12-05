@@ -249,14 +249,14 @@ fn show_opened_game_mods(main_window: &MainWindow, opened: &OpenedGameMods) {
 }
 
 fn show_selected_game_mod(main_window: &MainWindow, selected: &SelectedGameMod) {
-    show_game_mod_form(main_window, game_mod_fields(&selected.draft));
-    main_window.set_selected_game_mod_entry_index(slint_int(selected.entry_index));
+    show_game_mod_entry(main_window, selected.entry_index, &selected.draft);
+
     main_window.set_game_mod_selected(true);
 }
 
 fn show_applied_game_mod(main_window: &MainWindow, applied: &AppliedGameMod) {
     show_game_mod_row(main_window, &applied.summary);
-    show_game_mod_form(main_window, game_mod_fields(&applied.draft));
+    show_game_mod_entry(main_window, applied.summary.entry_index, &applied.draft);
 
     main_window.set_has_unsaved_changes(applied.unsaved_changes);
     main_window.set_notices(text_lines(&applied.notices));
@@ -271,6 +271,12 @@ fn show_saved_game_mods(main_window: &MainWindow, saved: &SavedGameMods) {
     main_window.set_has_unsaved_changes(saved.unsaved_changes);
 
     clear_failure(main_window);
+}
+
+fn show_game_mod_entry(main_window: &MainWindow, entry_index: usize, draft: &GameModDraft) {
+    show_game_mod_form(main_window, game_mod_fields(draft));
+
+    main_window.set_selected_game_mod_entry_index(slint_int(entry_index));
 }
 
 fn show_game_mod_form(main_window: &MainWindow, fields: GameModFields) {
