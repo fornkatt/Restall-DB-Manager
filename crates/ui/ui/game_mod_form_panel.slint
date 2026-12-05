@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { Button, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import {
+    Button,
+    ComboBox,
+    LineEdit,
+    ScrollView,
+    TextEdit,
+} from "std-widgets.slint";
 
 export struct ComponentNeedFields {
     component-name: string,
@@ -12,8 +18,8 @@ export struct GameModFields {
     id: string,
     name: string,
     maintainer: string,
-    status: string,
-    required-graphics-api: string,
+    status-index: int,
+    required-graphics-api-index: int,
     notes: string,
     snapshot-64: string,
     snapshot-32: string,
@@ -77,6 +83,25 @@ component EditableFormField inherits VerticalLayout {
     }
 }
 
+component PickerFormField inherits VerticalLayout {
+    in property <string> label;
+    in property <[string]> choices;
+    in-out property <int> chosen-index;
+    callback edited();
+
+    Text {
+        text: root.label;
+    }
+
+    ComboBox {
+        model: root.choices;
+        current-index <=> root.chosen-index;
+        selected => {
+            root.edited();
+        }
+    }
+}
+
 component ComponentNeedRows inherits VerticalLayout {
     in property <string> label;
     in property <[ComponentNeedFields]> needs;
@@ -101,6 +126,8 @@ component ComponentNeedRows inherits VerticalLayout {
 export component GameModFormPanel inherits ScrollView {
     in-out property <GameModFields> game-mod;
     in property <GameModFieldErrors> errors;
+    in property <[string]> status-choices;
+    in property <[string]> required-graphics-api-choices;
     in-out property <bool> edited;
     callback apply-requested();
     callback discard-requested();
@@ -129,14 +156,22 @@ export component GameModFormPanel inherits ScrollView {
             }
         }
 
-        FormField {
+        PickerFormField {
             label: "Status";
-            value: root.game-mod.status;
+            choices: root.status-choices;
+            chosen-index <=> root.game-mod.status-index;
+            edited => {
+                root.edited = true;
+            }
         }
 
-        FormField {
+        PickerFormField {
             label: "Required graphics API";
-            value: root.game-mod.required-graphics-api;
+            choices: root.required-graphics-api-choices;
+            chosen-index <=> root.game-mod.required-graphics-api-index;
+            edited => {
+                root.edited = true;
+            }
         }
 
         Text {

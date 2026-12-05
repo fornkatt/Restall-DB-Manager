@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
-use domain::renodx::ModStatus;
 
 mod to_game_mod {
     use super::*;
