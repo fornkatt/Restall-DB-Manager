@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::editor::{DuplicateEntry, DuplicateId};
-use super::labels::{component_label, graphics_api_label};
+use super::labels::{component_label, required_graphics_api_label};
 use super::{EntryFieldProblem, EntryProblem, LoadGameModsError, StoreGameModsError};
 use crate::Failure;
 use crate::renodx::game_mods::draft::GameModDraftErrors;
@@ -354,8 +354,8 @@ fn game_mod_problem_text(problem: GameModProblem) -> String {
         } => format!(
             "{} needs {}, but the required graphics API is set to {}",
             component_phrase(component),
-            graphics_api_label(component_graphics_api),
-            graphics_api_label(required_graphics_api)
+            required_graphics_api_label(Some(component_graphics_api)),
+            required_graphics_api_label(Some(required_graphics_api))
         ),
     }
 }

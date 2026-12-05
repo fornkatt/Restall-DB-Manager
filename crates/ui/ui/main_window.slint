@@ -21,6 +21,8 @@ export component MainWindow inherits Window {
     in property <GameModFields> selected-game-mod;
     in-out property <GameModFields> edited-game-mod;
     in property <GameModFieldErrors> game-mod-errors;
+    in property <[string]> status-choices;
+    in property <[string]> required-graphics-api-choices;
     in-out property <bool> form-edited;
     in property <bool> has-unsaved-changes;
     in-out property <bool> close-refused;
@@ -36,8 +38,8 @@ export component MainWindow inherits Window {
     callback form-discard-requested();
     callback failure-dismissed();
     title: "Restall DB Manager";
-    preferred-width: 800px;
-    preferred-height: 600px;
+    preferred-width: 750px;
+    preferred-height: 900px;
     VerticalBox {
         HorizontalLayout {
             alignment: start;
@@ -100,6 +102,8 @@ export component MainWindow inherits Window {
             if root.game-mod-selected: GameModFormPanel {
                 game-mod <=> root.edited-game-mod;
                 errors: root.game-mod-errors;
+                status-choices: root.status-choices;
+                required-graphics-api-choices: root.required-graphics-api-choices;
                 edited <=> root.form-edited;
                 apply-requested => {
                     root.apply-requested(root.edited-game-mod);

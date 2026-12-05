@@ -4,16 +4,13 @@
 #[cfg(test)]
 mod tests;
 
-use super::labels::{
-    component_from_label, component_label, graphics_api_from_label, graphics_api_label,
-    mod_status_from_label, mod_status_label,
-};
+use super::labels::{component_from_label, component_label};
 use crate::renodx::game_mods::EntryFieldProblem;
 use domain::component::{Component, ComponentNeed, ComponentNeeds};
 use domain::graphics_api::GraphicsApi;
 use domain::id::ModId;
 use domain::link::{DiscordUrl, DiscussionUrl, GameBananaUrl, NexusModsUrl};
-use domain::renodx::{Addon32Url, Addon64Url, GameMod, GameModParts, ModLinks};
+use domain::renodx::{Addon32Url, Addon64Url, GameMod, GameModParts, ModLinks, ModStatus};
 use domain::text::{GameName, Maintainer, Notes, TextProblem};
 use std::fmt;
 
@@ -22,8 +19,8 @@ pub struct GameModDraft {
     pub id: String,
     pub name: String,
     pub maintainer: String,
-    pub status: String,
-    pub required_graphics_api: String,
+    pub status: ModStatus,
+    pub required_graphics_api: Option<GraphicsApi>,
     pub notes: String,
     pub snapshot_64: String,
     pub snapshot_32: String,
@@ -71,8 +68,8 @@ impl GameModDraft {
             id: game_mod.id().as_str().to_string(),
             name: game_mod.name().as_str().to_string(),
             maintainer: game_mod.maintainer().as_str().to_string(),
-            status: mod_status_label(game_mod.status()).to_string(),
-            required_graphics_api: graphics_api_label_or_empty(game_mod.required_graphics_api()),
+            status: game_mod.status(),
+            required_graphics_api: game_mod.required_graphics_api(),
             notes: text_or_empty(game_mod.notes()),
             snapshot_64: text_or_empty(links.snapshot_64.as_ref()),
             snapshot_32: text_or_empty(links.snapshot_32.as_ref()),
@@ -123,9 +120,8 @@ impl GameModDraft {
             id,
             name,
             maintainer,
-            status: mod_status_from_label(&self.status)
-                .expect("a draft's status should be a status label"),
-            required_graphics_api: graphics_api_from_label_or_empty(&self.required_graphics_api),
+            status: self.status,
+            required_graphics_api: self.required_graphics_api,
             notes,
             links,
             depends,
@@ -193,13 +189,6 @@ fn component_need_drafts(needs: &ComponentNeeds) -> Vec<ComponentNeedDraft> {
     drafts
 }
 
-fn graphics_api_label_or_empty(graphics_api: Option<GraphicsApi>) -> String {
-    match graphics_api {
-        Some(graphics_api) => graphics_api_label(graphics_api).to_string(),
-        None => String::new(),
-    }
-}
-
 fn text_or_empty<T: fmt::Display>(value: Option<&T>) -> String {
     match value {
         Some(value) => value.to_string(),
@@ -218,16 +207,6 @@ fn ok_or_record_err<T>(
 
             None
         }
-    }
-}
-
-fn graphics_api_from_label_or_empty(text: &str) -> Option<GraphicsApi> {
-    match text {
-        "" => None,
-        label => Some(
-            graphics_api_from_label(label)
-                .expect("a draft's graphics API should be empty or a graphics API label"),
-        ),
     }
 }
 

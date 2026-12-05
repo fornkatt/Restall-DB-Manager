@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-use application::Failure;
 use application::renodx::game_mods::{
     AppliedGameMod, ApplyGameModOutcome, ComponentNeedDraft, GameModDraft, GameModDraftErrors,
-    GameModSummary, OpenedGameMods, SavedGameMods, SelectedGameMod,
+    GameModSummary, OpenedGameMods, SavedGameMods, SelectedGameMod, mod_status_choices,
+    required_graphics_api_choices,
 };
+use application::{Failure, ValueChoice};
 use generated::{ComponentNeedFields, GameModFieldErrors, GameModFields, GameModRow, MainWindow};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::fmt;
@@ -34,6 +35,10 @@ pub struct UserInterfaceSink {
 impl UserInterface {
     pub fn new() -> Result<UserInterface, slint::PlatformError> {
         let main_window = MainWindow::new()?;
+
+        main_window.set_status_choices(choice_labels(&mod_status_choices()));
+        main_window
+            .set_required_graphics_api_choices(choice_labels(&required_graphics_api_choices()));
 
         Ok(UserInterface { main_window })
     }
@@ -319,8 +324,11 @@ fn game_mod_fields(draft: &GameModDraft) -> GameModFields {
         id: SharedString::from(draft.id.as_str()),
         name: SharedString::from(draft.name.as_str()),
         maintainer: SharedString::from(draft.maintainer.as_str()),
-        status: SharedString::from(draft.status.as_str()),
-        required_graphics_api: SharedString::from(draft.required_graphics_api.as_str()),
+        status_index: choice_index(&mod_status_choices(), draft.status),
+        required_graphics_api_index: choice_index(
+            &required_graphics_api_choices(),
+            draft.required_graphics_api,
+        ),
         notes: SharedString::from(draft.notes.as_str()),
         snapshot_64: SharedString::from(draft.snapshot_64.as_str()),
         snapshot_32: SharedString::from(draft.snapshot_32.as_str()),
@@ -350,8 +358,11 @@ fn game_mod_draft(fields: &GameModFields) -> GameModDraft {
         id: fields.id.to_string(),
         name: fields.name.to_string(),
         maintainer: fields.maintainer.to_string(),
-        status: fields.status.to_string(),
-        required_graphics_api: fields.required_graphics_api.to_string(),
+        status: chosen_value(&mod_status_choices(), fields.status_index),
+        required_graphics_api: chosen_value(
+            &required_graphics_api_choices(),
+            fields.required_graphics_api_index,
+        ),
         notes: fields.notes.to_string(),
         snapshot_64: fields.snapshot_64.to_string(),
         snapshot_32: fields.snapshot_32.to_string(),
@@ -374,6 +385,30 @@ fn component_need_drafts(fields: &ModelRc<ComponentNeedFields>) -> Vec<Component
         });
     }
     drafts
+}
+
+fn choice_labels<T>(choices: &[ValueChoice<T>]) -> ModelRc<SharedString> {
+    let mut labels = Vec::new();
+
+    for choice in choices {
+        labels.push(SharedString::from(choice.label));
+    }
+    ModelRc::new(VecModel::from(labels))
+}
+
+fn choice_index<T: Copy + PartialEq>(choices: &[ValueChoice<T>], value: T) -> i32 {
+    let index = choices
+        .iter()
+        .position(|choice| choice.value == value)
+        .expect("a draft's value should be one of its choices");
+
+    i32::try_from(index).expect("a list of choices should never be that long")
+}
+
+fn chosen_value<T: Copy>(choices: &[ValueChoice<T>], index: i32) -> T {
+    let index = usize::try_from(index).expect("a chosen index should never be negative");
+
+    choices[index].value
 }
 
 fn game_mod_field_errors(errors: &GameModDraftErrors) -> GameModFieldErrors {
