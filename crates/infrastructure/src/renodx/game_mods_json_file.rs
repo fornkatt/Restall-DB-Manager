@@ -108,7 +108,7 @@ fn file_error(path: &Path, error: io::Error) -> LoadGameModsError {
 }
 
 fn parse_game_mods(text: &str) -> Result<Vec<GameMod>, LoadGameModsError> {
-    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    let text = text.trim_prefix(BYTE_ORDER_MARK);
     let probe: SchemaVersionProbe =
         serde_json::from_str(text).map_err(|error| json_error(&error))?;
 

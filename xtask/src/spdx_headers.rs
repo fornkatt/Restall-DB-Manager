@@ -282,7 +282,7 @@ fn workspace_root() -> &'static Path {
 }
 
 fn relative_to_workspace_root(file: &Path) -> &Path {
-    file.strip_prefix(workspace_root()).unwrap_or(file)
+    file.trim_prefix(workspace_root())
 }
 
 #[cfg(test)]
