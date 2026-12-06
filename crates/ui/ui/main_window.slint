@@ -23,6 +23,7 @@ export component MainWindow inherits Window {
     in property <GameModFieldErrors> game-mod-errors;
     in property <[string]> status-choices;
     in property <[string]> required-graphics-api-choices;
+    in property <[string]> component-choices;
     in-out property <bool> form-edited;
     in property <bool> has-unsaved-changes;
     in-out property <bool> close-refused;
@@ -104,6 +105,7 @@ export component MainWindow inherits Window {
                 errors: root.game-mod-errors;
                 status-choices: root.status-choices;
                 required-graphics-api-choices: root.required-graphics-api-choices;
+                component-choices: root.component-choices;
                 edited <=> root.form-edited;
                 apply-requested => {
                     root.apply-requested(root.edited-game-mod);

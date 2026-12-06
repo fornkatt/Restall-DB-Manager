@@ -3,8 +3,8 @@
 
 use application::renodx::game_mods::{
     AppliedGameMod, ApplyGameModOutcome, ComponentNeedDraft, GameModDraft, GameModDraftErrors,
-    GameModSummary, OpenedGameMods, SavedGameMods, SelectedGameMod, mod_status_choices,
-    required_graphics_api_choices,
+    GameModSummary, OpenedGameMods, SavedGameMods, SelectedGameMod, component_choices,
+    mod_status_choices, required_graphics_api_choices,
 };
 use application::{Failure, ValueChoice};
 use generated::{ComponentNeedFields, GameModFieldErrors, GameModFields, GameModRow, MainWindow};
@@ -39,6 +39,7 @@ impl UserInterface {
         main_window.set_status_choices(choice_labels(&mod_status_choices()));
         main_window
             .set_required_graphics_api_choices(choice_labels(&required_graphics_api_choices()));
+        main_window.set_component_choices(choice_labels(&component_choices()));
 
         Ok(UserInterface { main_window })
     }
@@ -285,8 +286,8 @@ fn show_game_mod_entry(main_window: &MainWindow, entry_index: usize, draft: &Gam
 }
 
 fn show_game_mod_form(main_window: &MainWindow, fields: GameModFields) {
-    main_window.set_selected_game_mod(fields.clone());
-    main_window.set_edited_game_mod(fields);
+    main_window.set_edited_game_mod(working_copy(&fields));
+    main_window.set_selected_game_mod(fields);
     main_window.set_game_mod_errors(GameModFieldErrors::default());
     main_window.set_form_edited(false);
 }
@@ -300,6 +301,20 @@ fn show_game_mod_row(main_window: &MainWindow, summary: &GameModSummary) {
         .expect("an applied game mod should have a row in the list");
 
     rows.set_row_data(row_index, changed_row);
+}
+
+fn working_copy(fields: &GameModFields) -> GameModFields {
+    GameModFields {
+        depends: copied_needs(&fields.depends),
+        recommends: copied_needs(&fields.recommends),
+        ..fields.clone()
+    }
+}
+
+fn copied_needs(needs: &ModelRc<ComponentNeedFields>) -> ModelRc<ComponentNeedFields> {
+    let copied: Vec<ComponentNeedFields> = needs.iter().collect();
+
+    ModelRc::new(VecModel::from(copied))
 }
 
 fn show_failure(main_window: &MainWindow, failure: &Failure) {
@@ -346,7 +361,7 @@ fn component_need_fields(needs: &[ComponentNeedDraft]) -> ModelRc<ComponentNeedF
 
     for need in needs {
         fields.push(ComponentNeedFields {
-            component_name: SharedString::from(need.component.as_str()),
+            component_index: choice_index(&component_choices(), need.component),
             notes: SharedString::from(need.notes.as_str()),
         });
     }
@@ -380,7 +395,7 @@ fn component_need_drafts(fields: &ModelRc<ComponentNeedFields>) -> Vec<Component
 
     for need in fields.iter() {
         drafts.push(ComponentNeedDraft {
-            component: need.component_name.to_string(),
+            component: chosen_value(&component_choices(), need.component_index),
             notes: need.notes.to_string(),
         });
     }

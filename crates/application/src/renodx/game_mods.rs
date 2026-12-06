@@ -10,7 +10,7 @@ mod ports;
 mod session;
 mod summary;
 
-pub use choices::{mod_status_choices, required_graphics_api_choices};
+pub use choices::{component_choices, mod_status_choices, required_graphics_api_choices};
 pub use draft::{ComponentNeedDraft, GameModDraft, GameModDraftErrors};
 pub use ports::{
     EntryFieldProblem, EntryProblem, LoadGameMods, LoadGameModsError, LoadedGameMods,

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Johan Lager
 // SPDX-License-Identifier: GPL-3.0-only
 
-use super::labels::{mod_status_label, required_graphics_api_label};
+use super::labels::{component_label, mod_status_label, required_graphics_api_label};
 use crate::ValueChoice;
+use domain::component::Component;
 use domain::graphics_api::GraphicsApi;
 use domain::renodx::ModStatus;
 
@@ -29,6 +30,19 @@ pub fn required_graphics_api_choices() -> Vec<ValueChoice<Option<GraphicsApi>>> 
         choices.push(ValueChoice {
             value: Some(graphics_api),
             label: required_graphics_api_label(Some(graphics_api)),
+        });
+    }
+    choices
+}
+
+/// The first choice is what a newly added need starts as.
+pub fn component_choices() -> Vec<ValueChoice<Component>> {
+    let mut choices = Vec::new();
+
+    for component in Component::ALL {
+        choices.push(ValueChoice {
+            value: component,
+            label: component_label(component),
         });
     }
     choices

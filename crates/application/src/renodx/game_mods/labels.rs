@@ -30,9 +30,3 @@ pub(super) fn required_graphics_api_label(graphics_api: Option<GraphicsApi>) -> 
         None => "None",
     }
 }
-
-pub(super) fn component_from_label(label: &str) -> Option<Component> {
-    Component::ALL
-        .into_iter()
-        .find(|component| component_label(*component) == label)
-}

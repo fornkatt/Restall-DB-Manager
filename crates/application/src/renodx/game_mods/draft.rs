@@ -4,7 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-use super::labels::{component_from_label, component_label};
 use crate::renodx::game_mods::EntryFieldProblem;
 use domain::component::{Component, ComponentNeed, ComponentNeeds};
 use domain::graphics_api::GraphicsApi;
@@ -34,7 +33,7 @@ pub struct GameModDraft {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentNeedDraft {
-    pub component: String,
+    pub component: Component,
     pub notes: String,
 }
 
@@ -182,7 +181,7 @@ fn component_need_drafts(needs: &ComponentNeeds) -> Vec<ComponentNeedDraft> {
 
     for need in needs {
         drafts.push(ComponentNeedDraft {
-            component: component_label(need.component).to_string(),
+            component: need.component,
             notes: text_or_empty(need.notes.as_ref()),
         });
     }
@@ -246,8 +245,7 @@ fn needs_from_drafts(
     let mut needs = Vec::with_capacity(drafts.len());
 
     for draft in drafts {
-        let component = component_from_label(&draft.component)
-            .expect("a draft's component should be a component label");
+        let component = draft.component;
         let notes = optional_value_from_text(&draft.notes, Notes::parse)
             .map_err(|problem| ComponentNotesProblem { component, problem })?;
 
