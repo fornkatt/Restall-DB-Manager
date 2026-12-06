@@ -108,8 +108,7 @@ impl GameModsSession {
     /// # Panics
     ///
     /// Panics if no file was opened before applying, if `entry_index` is not in the list with
-    /// that revision, if the draft's id does not match that entry, or if the draft holds a label
-    /// that no component has.
+    /// that revision, or if the draft's id does not match that entry.
     pub fn apply_game_mod(
         &mut self,
         list_revision: u32,

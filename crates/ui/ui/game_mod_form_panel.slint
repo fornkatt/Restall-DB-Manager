@@ -10,7 +10,7 @@ import {
 } from "std-widgets.slint";
 
 export struct ComponentNeedFields {
-    component-name: string,
+    component-index: int,
     notes: string,
 }
 
@@ -104,21 +104,48 @@ component PickerFormField inherits VerticalLayout {
 
 component ComponentNeedRows inherits VerticalLayout {
     in property <string> label;
-    in property <[ComponentNeedFields]> needs;
+    in property <[string]> component-choices;
+    in-out property <[ComponentNeedFields]> needs;
+    callback edited();
 
     Text {
         text: root.label;
     }
 
-    for need in root.needs: HorizontalLayout {
-        LineEdit {
-            read-only: true;
-            text: need.component-name;
+    for need[row-index] in root.needs: HorizontalLayout {
+        ComboBox {
+            model: root.component-choices;
+            current-index <=> need.component-index;
+            selected => {
+                root.edited();
+            }
         }
 
         LineEdit {
-            read-only: true;
-            text: need.notes;
+            text <=> need.notes;
+            edited => {
+                root.edited();
+            }
+        }
+
+        Button {
+            text: "Remove";
+            clicked => {
+                root.edited();
+                root.needs.remove(row-index);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: "Add";
+            clicked => {
+                root.needs.push({ component-index: 0, notes: "" });
+                root.edited();
+            }
         }
     }
 }
@@ -128,6 +155,7 @@ export component GameModFormPanel inherits ScrollView {
     in property <GameModFieldErrors> errors;
     in property <[string]> status-choices;
     in property <[string]> required-graphics-api-choices;
+    in property <[string]> component-choices;
     in-out property <bool> edited;
     callback apply-requested();
     callback discard-requested();
@@ -247,7 +275,11 @@ export component GameModFormPanel inherits ScrollView {
 
         ComponentNeedRows {
             label: "Depends";
-            needs: root.game-mod.depends;
+            component-choices: root.component-choices;
+            needs <=> root.game-mod.depends;
+            edited => {
+                root.edited = true;
+            }
         }
 
         if root.errors.depends != "": Text {
@@ -257,7 +289,11 @@ export component GameModFormPanel inherits ScrollView {
 
         ComponentNeedRows {
             label: "Recommends";
-            needs: root.game-mod.recommends;
+            component-choices: root.component-choices;
+            needs <=> root.game-mod.recommends;
+            edited => {
+                root.edited = true;
+            }
         }
 
         if root.errors.recommends != "": Text {
