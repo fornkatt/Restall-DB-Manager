@@ -92,14 +92,17 @@ impl GameModsEditor {
 
         let game_mod = draft.to_game_mod()?;
 
-        if &game_mod != current {
+        if &game_mod == current {
+            tracing::debug!(id = %current.id(), "the draft matches the entry");
+        } else {
             let id = current.id().clone();
 
             self.game_mods
                 .replace(&id, game_mod)
                 .expect("an entry that keeps its id should always be replaceable");
-
             self.unsaved_changes = true;
+
+            tracing::debug!(id = %id, "replaced entry");
         }
 
         Ok(())

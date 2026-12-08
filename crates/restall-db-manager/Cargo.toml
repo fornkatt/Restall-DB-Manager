@@ -11,6 +11,8 @@ application.workspace = true
 infrastructure.workspace = true
 ui.workspace = true
 worker.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true
