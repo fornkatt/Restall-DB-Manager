@@ -64,6 +64,8 @@ impl GameModsSession {
         if let Some(editor) = &self.editor
             && editor.has_unsaved_changes()
         {
+            tracing::info!("refused to reopen file because there are unsaved changes");
+
             return Err(messages::unsaved_changes_failure());
         }
         self.replace_editor(file)
@@ -94,13 +96,24 @@ impl GameModsSession {
             .expect("a game mod should only be selectable after the file was opened");
 
         if list_revision != self.list_revision {
+            tracing::warn!(
+                list_revision,
+                current_list_revision = self.list_revision,
+                "refused to select because the list changed since it was opened"
+            );
+
             return Err(messages::list_changed_failure());
         }
 
-        Ok(SelectedGameMod {
-            entry_index,
-            draft: editor.draft(entry_index),
-        })
+        let draft = editor.draft(entry_index);
+
+        tracing::debug!(
+            index = entry_index,
+            id = draft.id,
+            "selected game mod entry"
+        );
+
+        Ok(SelectedGameMod { entry_index, draft })
     }
 
     /// Validates the draft and replaces the entry in memory, not writing to the file yet.
@@ -121,9 +134,22 @@ impl GameModsSession {
             .expect("a game mod should only be applied after the file was opened");
 
         if list_revision != self.list_revision {
+            tracing::warn!(
+                list_revision,
+                current_list_revision = self.list_revision,
+                "refused to apply because the list changed since it was opened"
+            );
+
             return ApplyGameModOutcome::Refused(messages::list_changed_failure());
         }
         if let Err(problems) = editor.apply_game_mod(entry_index, draft) {
+            tracing::debug!(
+                entry_index,
+                id = draft.id,
+                problems = problems.len(),
+                "the draft is invalid"
+            );
+
             let errors = messages::game_mod_draft_errors(&problems);
 
             return ApplyGameModOutcome::Invalid(Box::new(errors));

@@ -202,7 +202,12 @@ fn discard_form_edits(main_window: &MainWindow) {
 }
 
 fn answer_close_request(main_window: &MainWindow) -> CloseRequestResponse {
-    if main_window.get_has_unsaved_changes() || main_window.get_form_edited() {
+    let has_unsaved_changes = main_window.get_has_unsaved_changes();
+    let form_edited = main_window.get_form_edited();
+
+    if has_unsaved_changes || form_edited {
+        tracing::debug!(has_unsaved_changes, form_edited, "close refused");
+
         main_window.set_close_refused(true);
 
         CloseRequestResponse::KeepWindowShown

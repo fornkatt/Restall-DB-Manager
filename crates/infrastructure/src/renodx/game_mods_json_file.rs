@@ -64,6 +64,9 @@ impl GameModsJsonFile {
 impl LoadGameMods for GameModsJsonFile {
     fn load(&self) -> Result<LoadedGameMods, LoadGameModsError> {
         let text = fs::read_to_string(&self.path).map_err(|error| file_error(&self.path, error))?;
+
+        tracing::debug!(path = %self.path.display(), bytes = text.len(), "read the game mods file");
+
         let entries = parse_game_mods(&text)?;
 
         Ok(LoadedGameMods {
@@ -83,7 +86,14 @@ impl StoreGameMods for GameModsJsonFile {
         let temp_path = self.temp_path();
 
         match replace_if_unchanged_on_disk(&self.path, &temp_path, content.as_bytes(), expected) {
-            Ok(()) => Ok(FileStamp::from_content(content.into_bytes())),
+            Ok(()) => {
+                tracing::debug!(
+                    path = %self.path.display(),
+                    bytes = content.len(),
+                    "wrote the game mods file"
+                );
+                Ok(FileStamp::from_content(content.into_bytes()))
+            }
             Err(error) => {
                 remove_temp_file(&temp_path);
                 Err(error)
@@ -161,12 +171,18 @@ fn game_mods_from_records(records: &[GameModRecord]) -> Result<Vec<GameMod>, Loa
     for (index, record) in records.iter().enumerate() {
         match game_mod_from_record(record) {
             Ok(game_mod) => game_mods.push(game_mod),
-            Err(problem) => problems.push(EntryProblem {
-                position: index + 1,
-                id_text: record.id.clone(),
-                name_text: record.name.clone(),
-                problem,
-            }),
+            Err(problem) => {
+                let position = index + 1;
+
+                tracing::debug!(position, id = %record.id, ?problem, "invalid entry");
+
+                problems.push(EntryProblem {
+                    position,
+                    id_text: record.id.clone(),
+                    name_text: record.name.clone(),
+                    problem,
+                });
+            }
         }
     }
     if problems.is_empty() {

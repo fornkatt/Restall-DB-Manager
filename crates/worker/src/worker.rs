@@ -88,9 +88,11 @@ impl WorkRequests {
     }
 
     fn send(&self, request: WorkRequest) -> Result<(), Failure> {
-        match self.requests.send(request) {
-            Ok(()) => Ok(()),
-            Err(_) => Err(worker_stopped_failure()),
+        if self.requests.send(request).is_ok() {
+            Ok(())
+        } else {
+            tracing::error!("the request was not sent because the worker thread ended");
+            Err(worker_stopped_failure())
         }
     }
 }
@@ -111,6 +113,8 @@ where
     S: ResultSink,
 {
     let mut game_mods = GameModsSession::new();
+
+    tracing::debug!("worker thread started");
 
     for request in pending_requests {
         let result = match request {
@@ -138,10 +142,11 @@ where
                 &draft,
             )),
             WorkRequest::SaveGameMods => WorkResult::SaveGameMods(game_mods.save(game_mods_file)),
-            WorkRequest::Stop => return,
+            WorkRequest::Stop => break,
         };
         sink.deliver(result);
     }
+    tracing::debug!("worker thread stopped");
 }
 
 fn worker_stopped_failure() -> Failure {
